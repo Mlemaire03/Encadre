@@ -1,0 +1,916 @@
+/* Encadré. — configurateur d'encadrement.
+   Aperçu dessiné sur un canvas, à l'échelle réelle (1 cm = S pixels).
+   Les tissus et les cadres viennent du catalogue (js/catalogue.js). */
+(function () {
+  'use strict';
+
+  var CFG = window.ENCADRE_CONFIG || {};
+  var ADMIN = /[?&]admin\b/.test(location.search) || location.hash === '#admin';
+  var $ = function (s) { return document.querySelector(s); };
+  var stage = $('#stage'), cv = $('#cv'), ctx = cv.getContext('2d');
+
+  var COUNTS = [1, 2, 3, 4, 6];
+  var ARR = { 1: [[1, 1]], 2: [[2, 1], [1, 2]], 3: [[3, 1], [1, 3]], 4: [[2, 2], [4, 1], [1, 4]], 6: [[3, 2], [2, 3], [6, 1], [1, 6]] };
+  var MIN_MARGIN = 0.3;   /* marge minimale entre une ouverture et le bord visible du cadre (cm) */
+  var FIT_MARGIN = 1;     /* marge laissée à l'ajustement automatique des ouvertures (cm) */
+  var PHOTOS = [{ label: '10 × 15 cm', a: 10, b: 15 }, { label: '7,5 × 10 cm', a: 7.5, b: 10 }, { label: '5 × 3,7 cm', a: 3.7, b: 5 }];   /* dimensions photo proposées (cm, petit côté puis grand côté) */
+  var SIZES = [[21, 30], [26, 26]];   /* dimensions extérieures proposées (cm) */
+  var DEFAULT_FRAMES = [
+    { id: 'noir', name: 'Noir mat', finish: 'noir', color: '', profile: 1.5 },
+    { id: 'chene', name: 'Chêne clair', finish: 'chene', color: '', profile: 2 }
+  ];
+
+  var state = {
+    frames: DEFAULT_FRAMES, frameId: 'noir', finish: 'noir', fcolor: '',
+    fw: 1.5, W: 21, H: 30, mw: 21, mh: 30,
+    count: 1, ow: 10, oh: 15, gap: 2, autoOpen: false,
+    mat: 'white', matChosen: false, coll: 'all', fabrics: [], source: '',
+    selected: 0, slots: [], off: [], mode: 'photo', showHandles: false, hover: false, measure: false, guides: null, dl: null
+  };
+
+  /* ---------- utilitaires ---------- */
+  function rng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  var nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+  function fmt(v) { v = Math.round(v * 10) / 10; return nf.format(v === 0 ? 0 : v); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function num(v, def) { v = Number(v); return isFinite(v) ? v : def; }
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function newCanvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function cssVar(n, d) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d; }
+  function defaultOpen(W, H, P) {
+    var iw = W - 2 * P, ih = H - 2 * P;
+    return { ow: Math.max(1, Math.round(iw * 0.7 * 2) / 2), oh: Math.max(1, Math.round(ih * 0.7 * 2) / 2) };
+  }
+
+  /* ---------- photos d'exemple ---------- */
+  function grain(g, w, h, n, seed) {
+    var r = rng(seed);
+    for (var i = 0; i < n; i++) { g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.07)'; g.fillRect(r() * w, r() * h, 1.4, 1.4); }
+  }
+  function lin(g, x0, y0, x1, y1, stops) {
+    var gr = g.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach(function (s) { gr.addColorStop(s[0], s[1]); });
+    return gr;
+  }
+  function makeSample(i) {
+    var v = i % 6, c, g, W, H, k, t;
+    if (v === 0 || v === 2 || v === 4) { W = 600; H = 900; } else { W = 900; H = 600; }
+    c = newCanvas(W, H); g = c.getContext('2d');
+    if (v === 0) {
+      g.fillStyle = lin(g, 0, 0, 0, H * 0.5, [[0, '#8e8e8e'], [1, '#d9d9d9']]); g.fillRect(0, 0, W, H);
+      g.fillStyle = lin(g, 0, H * 0.42, 0, H * 0.72, [[0, '#4d4d4d'], [1, '#8a8a8a']]); g.fillRect(0, H * 0.42, W, H * 0.3);
+      for (k = 0; k < 40; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.05 + (k % 5) * 0.03) + ')'; g.fillRect((k * 97) % W, H * 0.44 + (k * 13) % (H * 0.26), 60 + (k * 31) % 120, 2); }
+      g.fillStyle = lin(g, 0, H * 0.7, 0, H, [[0, '#b9b9b9'], [1, '#7c7c7c']]); g.fillRect(0, H * 0.7, W, H * 0.3);
+      g.fillStyle = '#1b1b1b'; g.fillRect(W * 0.40, H * 0.58, 26, 96); g.fillRect(W * 0.52, H * 0.59, 28, 90);
+      g.beginPath(); g.arc(W * 0.40 + 13, H * 0.565, 14, 0, 7); g.arc(W * 0.52 + 14, H * 0.575, 14, 0, 7); g.fill();
+    } else if (v === 1) {
+      g.fillStyle = lin(g, 0, 0, 0, H * 0.5, [[0, '#5f97cf'], [1, '#d3e3ee']]); g.fillRect(0, 0, W, H);
+      g.fillStyle = '#8795a3'; g.fillRect(0, H * 0.42, W, H * 0.06);
+      g.fillStyle = lin(g, 0, H * 0.46, 0, H * 0.7, [[0, '#2f78b8'], [1, '#1d5f9c']]); g.fillRect(0, H * 0.47, W, H * 0.25);
+      g.fillStyle = lin(g, 0, H * 0.7, 0, H, [[0, '#b98e5f'], [1, '#9a6f45']]); g.fillRect(0, H * 0.7, W, H * 0.3);
+      g.fillStyle = '#6f6a62'; g.fillRect(0, H * 0.66, W, H * 0.06);
+      g.fillStyle = '#2d4a2e'; g.beginPath(); g.moveTo(W * 0.9, H * 0.7); g.lineTo(W * 0.96, H * 0.34); g.lineTo(W, H * 0.7); g.fill();
+      g.fillStyle = '#8b5a3c'; g.fillRect(W * 0.27, H * 0.6, 10, 60); g.fillRect(W * 0.38, H * 0.6, 10, 60);
+    } else if (v === 2) {
+      g.fillStyle = lin(g, 0, 0, 0, H, [[0, '#f0eee6'], [1, '#dad7cb']]); g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(0,0,0,0.12)'; g.beginPath(); g.ellipse(W / 2, H * 0.84, W * 0.3, 22, 0, 0, 7); g.fill();
+      g.fillStyle = '#a69f8f';
+      g.beginPath(); g.moveTo(W * 0.28, H * 0.22); g.lineTo(W * 0.72, H * 0.22); g.lineTo(W * 0.64, H * 0.44); g.lineTo(W * 0.36, H * 0.44); g.closePath(); g.fill();
+      g.fillRect(W * 0.32, H * 0.4, W * 0.07, H * 0.44); g.fillRect(W * 0.61, H * 0.4, W * 0.07, H * 0.44); g.fillRect(W * 0.46, H * 0.42, W * 0.08, H * 0.4);
+      g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(W * 0.3, H * 0.23, W * 0.4, 10);
+    } else if (v === 3) {
+      g.fillStyle = lin(g, 0, 0, 0, H, [[0, '#3d3a6b'], [0.5, '#c8697d'], [0.78, '#f0a45d'], [1, '#f6d189']]); g.fillRect(0, 0, W, H);
+      g.fillStyle = '#fbe3a6'; g.beginPath(); g.arc(W * 0.62, H * 0.62, 56, 0, 7); g.fill();
+      g.fillStyle = '#2b2740'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.78); g.quadraticCurveTo(W * 0.25, H * 0.62, W * 0.5, H * 0.8); g.quadraticCurveTo(W * 0.78, H * 0.66, W, H * 0.76); g.lineTo(W, H); g.fill();
+    } else if (v === 4) {
+      g.fillStyle = lin(g, 0, 0, 0, H, [[0, '#cfdac0'], [1, '#6f8a62']]); g.fillRect(0, 0, W, H);
+      for (t = 0; t < 14; t++) { g.fillStyle = 'rgba(40,58,36,' + (0.25 + (t % 4) * 0.12) + ')'; g.fillRect((t * 53) % W, 0, 8 + (t % 3) * 6, H); }
+      g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(W * 0.1, 0); g.lineTo(W * 0.3, 0); g.lineTo(W * 0.62, H); g.lineTo(W * 0.4, H); g.fill();
+    } else {
+      g.fillStyle = lin(g, 0, 0, 0, H, [[0, '#f2d7b4'], [1, '#e8b988']]); g.fillRect(0, 0, W, H);
+      g.fillStyle = '#d29a68'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.6); g.quadraticCurveTo(W * 0.3, H * 0.4, W * 0.6, H * 0.62); g.quadraticCurveTo(W * 0.85, H * 0.74, W, H * 0.58); g.lineTo(W, H); g.fill();
+      g.fillStyle = '#b57b4c'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.82); g.quadraticCurveTo(W * 0.4, H * 0.66, W * 0.75, H * 0.86); g.lineTo(W, H * 0.8); g.lineTo(W, H); g.fill();
+    }
+    grain(g, W, H, 5000, 40 + i);
+    return c;
+  }
+  function slot(i) { if (!state.slots[i]) state.slots[i] = { img: makeSample(i), name: '', sample: true, ox: 0, oy: 0 }; return state.slots[i]; }
+  function winOff(i) { if (!state.off[i]) state.off[i] = { x: 0, y: 0 }; return state.off[i]; }
+
+  /* ---------- textures ---------- */
+  function weave(g, w, h, seed, strength, short) {
+    var r = rng(seed), n = Math.round(w * h / (short ? 140 : 80));
+    for (var i = 0; i < n; i++) {
+      var horiz = r() < 0.5, x = r() * w, y = r() * h, len = short ? 3 + r() * 10 : 6 + r() * 38;
+      g.fillStyle = r() < 0.5 ? 'rgba(45,32,12,' + (0.03 + r() * strength) + ')' : 'rgba(255,255,255,' + (0.04 + r() * strength) + ')';
+      if (horiz) g.fillRect(x, y, len, 1); else g.fillRect(x, y, 1, len);
+    }
+  }
+  var woodCache = {};
+  function isDark(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    if (!m) return false;
+    return (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) < 90;
+  }
+  function frameDark() { return state.finish === 'noir' || (state.finish !== 'chene' && isDark(state.fcolor)); }
+  function wood(finish, color) {
+    var ck = finish + '|' + color;
+    if (woodCache[ck]) return woodCache[ck];
+    var c = newCanvas(1600, 200), g = c.getContext('2d'), r = rng(finish === 'chene' ? 7 : 11), i, y, x, len;
+    if (finish === 'chene') {
+      g.fillStyle = '#d8b98a'; g.fillRect(0, 0, 1600, 200);
+      for (i = 0; i < 14; i++) { g.fillStyle = 'rgba(' + (r() < 0.5 ? '150,105,55' : '246,222,178') + ',' + (0.06 + r() * 0.1) + ')'; g.fillRect(0, r() * 200, 1600, 10 + r() * 40); }
+      for (i = 0; i < 440; i++) {
+        y = r() * 200; x = r() * 1600; len = 120 + r() * 700;
+        g.strokeStyle = 'rgba(120,80,40,' + (0.05 + r() * 0.16) + ')'; g.lineWidth = 0.5 + r() * 1.4;
+        g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + len * 0.3, y + (r() - 0.5) * 5, x + len * 0.7, y + (r() - 0.5) * 5, x + len, y + (r() - 0.5) * 3); g.stroke();
+      }
+    } else if (finish === 'noir') {
+      g.fillStyle = '#1d1c1b'; g.fillRect(0, 0, 1600, 200);
+      for (i = 0; i < 260; i++) {
+        y = r() * 200; x = r() * 1600; len = 100 + r() * 600;
+        g.strokeStyle = 'rgba(255,255,255,' + (0.012 + r() * 0.025) + ')'; g.lineWidth = 0.6 + r();
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y + (r() - 0.5) * 2); g.stroke();
+      }
+    } else {
+      g.fillStyle = color || '#8b7355'; g.fillRect(0, 0, 1600, 200);
+      var dk = isDark(color);
+      for (i = 0; i < 220; i++) {
+        y = r() * 200; x = r() * 1600; len = 100 + r() * 600;
+        g.strokeStyle = dk ? 'rgba(255,255,255,' + (0.02 + r() * 0.04) + ')' : 'rgba(60,40,20,' + (0.03 + r() * 0.07) + ')'; g.lineWidth = 0.6 + r();
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y + (r() - 0.5) * 2); g.stroke();
+      }
+    }
+    woodCache[ck] = c;
+    return c;
+  }
+  var paperCache = {};
+  function paperPattern(g, color, u, ox, oy) {
+    var tile = paperCache[color];
+    if (!tile) {
+      tile = paperCache[color] = newCanvas(192, 192);
+      var tg = tile.getContext('2d'); tg.fillStyle = color; tg.fillRect(0, 0, 192, 192); weave(tg, 192, 192, 9, 0.035, true);
+    }
+    var pat = g.createPattern(tile, 'repeat'), k = Math.max(1, u * 0.7);
+    if (pat && pat.setTransform) { try { pat.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy])); } catch (e) { /* origine par défaut */ } }
+    return pat || color;
+  }
+
+  /* ---------- tissus ---------- */
+  function drawCover(g, img, x, y, w, h) {
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    var da = w / h, ia = iw / ih, sw = iw, sh = ih, sx = 0, sy = 0;
+    if (ia > da) { sw = ih * da; sx = (iw - sw) / 2; } else { sh = iw / da; sy = (ih - sh) / 2; }
+    g.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+  /* À l'échelle réelle : realW = largeur en cm de la zone photographiée. Sans cette valeur, ou si l'image ne couvre pas la zone, l'image est étalée sur toute la zone. */
+  function fabricCovers(f, wcm, hcm) {
+    var iw = f.img.naturalWidth, ih = f.img.naturalHeight;
+    return f.realW > 0 && wcm <= f.realW + 1e-6 && hcm <= f.realW * ih / iw + 1e-6;
+  }
+  function drawFabric(g, f, x, y, w, h, wcm, hcm) {
+    if (fabricCovers(f, wcm, hcm)) {
+      var iw = f.img.naturalWidth, ih = f.img.naturalHeight, k = iw / f.realW, sw = wcm * k, sh = hcm * k;
+      g.drawImage(f.img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+    } else drawCover(g, f.img, x, y, w, h);
+  }
+  function fabricById(id) { for (var i = 0; i < state.fabrics.length; i++) if (state.fabrics[i].id === id) return state.fabrics[i]; return null; }
+  function ensureFabric(f) {
+    if (f.status === 'ready') return Promise.resolve(f);
+    if (f.promise) return f.promise;
+    f.status = 'loading';
+    f.promise = new Promise(function (res, rej) {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { f.img = im; f.status = 'ready'; res(f); };
+      im.onerror = function () { f.status = 'failed'; f.promise = null; rej(new Error('image')); };
+      im.src = f.src;
+    });
+    return f.promise;
+  }
+  function matSpec() {
+    var f = fabricById(state.mat);
+    if (f) return f.status === 'ready' ? { fab: f, core: '#f1eee5' } : { color: '#e7e1d5', core: '#f1eee5' };
+    return { color: '#f4f1ea', core: '#f7f5ee' };
+  }
+  function matLabel() {
+    var f = fabricById(state.mat);
+    return f ? f.name + (f.collection ? ' (' + f.collection + ')' : '') : 'Passe-partout sans tissu';
+  }
+  function frameName() {
+    for (var i = 0; i < state.frames.length; i++) if (state.frames[i].id === state.frameId) return state.frames[i].name;
+    return 'Cadre';
+  }
+
+  /* ---------- mise en page en cm ---------- */
+  /* Les coordonnées des ouvertures sont en cm depuis le coin haut-gauche du passe-partout (sa taille extérieure). */
+  function computeLayout() {
+    var fwid = clamp(num(state.fw, 1.5), 0.3, 10);
+    var FW = clamp(num(state.W, 21), 2 * fwid + 3, 200);
+    var FH = clamp(num(state.H, 30), 2 * fwid + 3, 200);
+    var iw = FW - 2 * fwid, ih = FH - 2 * fwid;
+    var MW = clamp(num(state.mw, FW), 3, 200), MH = clamp(num(state.mh, FH), 3, 200);
+    var rw = clamp(num(state.ow, 12), 1, 190), rh = clamp(num(state.oh, 18), 1, 190);
+    var gap = clamp(num(state.gap, 2), 0, 50);
+    var insX = Math.max(0, (MW - iw) / 2), insY = Math.max(0, (MH - ih) / 2);
+    var edgeX = insX + MIN_MARGIN, edgeY = insY + MIN_MARGIN;
+    var availW = Math.max(1, MW - 2 * (insX + FIT_MARGIN)), availH = Math.max(1, MH - 2 * (insY + FIT_MARGIN));
+    var best = null;
+    ARR[state.count].forEach(function (a) {
+      var c = a[0], r = a[1];
+      var kx = (availW - (c - 1) * gap) / (c * rw), ky = (availH - (r - 1) * gap) / (r * rh);
+      var cand = { c: c, r: r, k: Math.min(1, kx, ky), ar: Math.abs(Math.log((c * rw) / (r * rh)) - Math.log(availW / availH)) };
+      if (!best) { best = cand; return; }
+      var cf = cand.k >= 0.999, bf = best.k >= 0.999;
+      if (cf && !bf) best = cand;
+      else if (cf === bf) { if (cf ? cand.ar < best.ar : cand.k > best.k) best = cand; }
+    });
+    var k = Math.max(best.k, 0.05), uw = rw * k, uh = rh * k;
+    var bw = best.c * uw + (best.c - 1) * gap, bh = best.r * uh + (best.r - 1) * gap;
+    var x0 = (MW - bw) / 2, y0 = (MH - bh) / 2, open = [], i, col, row;
+    for (i = 0; i < state.count; i++) {
+      col = i % best.c; row = Math.floor(i / best.c);
+      var bx = x0 + col * (uw + gap), by = y0 + row * (uh + gap);
+      var rx0 = edgeX - bx, rx1 = (MW - edgeX - uw) - bx, ry0 = edgeY - by, ry1 = (MH - edgeY - uh) - by;
+      if (rx0 > rx1) { rx0 = 0; rx1 = 0; }
+      if (ry0 > ry1) { ry0 = 0; ry1 = 0; }
+      var of = winOff(i);
+      open.push({ x: bx + clamp(of.x, rx0, rx1), y: by + clamp(of.y, ry0, ry1), w: uw, h: uh, rx0: rx0, rx1: rx1, ry0: ry0, ry1: ry1, bx: bx, by: by, col: col, row: row });
+    }
+    return { fw: FW, fh: FH, fwid: fwid, iw: iw, ih: ih, mw: MW, mh: MH, open: open, k: k, rw: rw, rh: rh, gap: gap, cols: best.c, rows: best.r, edgeX: edgeX, edgeY: edgeY };
+  }
+  /* La photo couvre toute l'ouverture ; le décalage (ox, oy) règle le cadrage. */
+  function photoRect(i, op) {
+    var s = slot(i), im = s.img, k = Math.max(op.w / im.width, op.h / im.height), pw = im.width * k, ph = im.height * k;
+    var mx = (pw - op.w) / 2, my = (ph - op.h) / 2, ox = clamp(s.ox, -mx, mx), oy = clamp(s.oy, -my, my);
+    return { x: op.x + (op.w - pw) / 2 + ox, y: op.y + (op.h - ph) / 2 + oy, w: pw, h: ph, mx: mx, my: my };
+  }
+  function cropRect(s, pw, ph) {
+    var im = s.img, da = pw / ph, ia = im.width / im.height, sw = im.width, sh = im.height;
+    if (ia > da) sw = im.height * da; else sh = im.width / da;
+    return { sx: (im.width - sw) / 2, sy: (im.height - sh) / 2, sw: sw, sh: sh };
+  }
+
+  /* ---------- dessin de la scène (aperçu et export) ---------- */
+  var hits = [], handles = [], raf = 0, selGeo = null;
+  function requestRender() { if (!raf) raf = requestAnimationFrame(render); }
+  function polyFill(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
+  function rectPath(x, y, w, h) { var p = new Path2D(); p.rect(x, y, w, h); return p; }
+  function innerShadow(g, hole, b, o) {
+    var p = new Path2D(); p.rect(b.x - 300, b.y - 300, b.w + 600, b.h + 600); p.addPath(hole);
+    g.save(); g.shadowColor = o.color; g.shadowBlur = o.blur; g.shadowOffsetX = o.dx; g.shadowOffsetY = o.dy;
+    g.fillStyle = '#000'; g.fill(p, 'evenodd'); g.restore();
+  }
+
+  function drawScene(g, W0, H0, S, u, o) {
+    var L = computeLayout(), w = L.fw, h = L.fh, dark = frameDark();
+    var FWp = w * S, FHp = h * S, fx = (W0 - FWp) / 2, fy = (H0 - FHp) / 2, fwp = L.fwid * S;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+
+    /* mur */
+    g.fillStyle = o.wall; g.fillRect(0, 0, W0, H0);
+    var wg = g.createRadialGradient(W0 * 0.25, 0, 0, W0 * 0.25, 0, Math.max(W0, H0));
+    wg.addColorStop(0, 'rgba(255,255,255,0.20)'); wg.addColorStop(1, 'rgba(60,40,20,0.05)');
+    g.fillStyle = wg; g.fillRect(0, 0, W0, H0);
+
+    /* ombre portée */
+    g.save(); g.shadowColor = 'rgba(60,40,20,0.30)'; g.shadowBlur = 26 * u; g.shadowOffsetY = 12 * u; g.shadowOffsetX = 3 * u;
+    g.fillStyle = '#000'; g.fillRect(fx, fy, FWp, FHp); g.restore();
+
+    /* cadre */
+    var tex = wood(state.finish, state.fcolor);
+    var sides = [
+      { pts: [[fx, fy], [fx + FWp, fy], [fx + FWp - fwp, fy + fwp], [fx + fwp, fy + fwp]], horiz: true, x: fx, y: fy, len: FWp, shade: 'rgba(255,255,255,' + (dark ? 0.07 : 0.10) + ')', grad: [0, fy, 0, fy + fwp] },
+      { pts: [[fx, fy + FHp], [fx + FWp, fy + FHp], [fx + FWp - fwp, fy + FHp - fwp], [fx + fwp, fy + FHp - fwp]], horiz: true, x: fx, y: fy + FHp - fwp, len: FWp, shade: 'rgba(0,0,0,0.13)', grad: [0, fy + FHp, 0, fy + FHp - fwp] },
+      { pts: [[fx, fy], [fx + fwp, fy + fwp], [fx + fwp, fy + FHp - fwp], [fx, fy + FHp]], horiz: false, x: fx, y: fy + FHp, len: FHp, shade: 'rgba(255,255,255,0.03)', grad: [fx, 0, fx + fwp, 0] },
+      { pts: [[fx + FWp, fy], [fx + FWp - fwp, fy + fwp], [fx + FWp - fwp, fy + FHp - fwp], [fx + FWp, fy + FHp]], horiz: false, x: fx + FWp - fwp, y: fy + FHp, len: FHp, shade: 'rgba(0,0,0,0.10)', grad: [fx + FWp, 0, fx + FWp - fwp, 0] }
+    ];
+    sides.forEach(function (s) {
+      g.save(); polyFill(g, s.pts); g.clip();
+      if (s.horiz) g.drawImage(tex, s.x, s.y, s.len, fwp);
+      else { g.translate(s.x, s.y); g.rotate(-Math.PI / 2); g.drawImage(tex, 0, 0, s.len, fwp); g.setTransform(1, 0, 0, 1, 0, 0); }
+      /* profil plat : pas de dégradé ni de biseau, une teinte uniforme sur toute la largeur */
+      g.restore();
+    });
+    g.strokeStyle = 'rgba(0,0,0,0.10)'; g.lineWidth = Math.max(1, u * 0.7);
+    g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + fwp, fy + fwp); g.moveTo(fx + FWp, fy); g.lineTo(fx + FWp - fwp, fy + fwp);
+    g.moveTo(fx, fy + FHp); g.lineTo(fx + fwp, fy + FHp - fwp); g.moveTo(fx + FWp, fy + FHp); g.lineTo(fx + FWp - fwp, fy + FHp - fwp); g.stroke();
+
+    /* signature « Encadré. » en bas à droite du profil du bas */
+    if (fwp > 7 * u) {
+      var fs = Math.min(0.75 * S, fwp * 0.52);
+      g.save();
+      g.font = '400 ' + fs + 'px "Courier Prime", "Courier New", monospace';
+      g.textAlign = 'right'; g.textBaseline = 'middle';
+      g.fillStyle = dark ? 'rgba(214,208,198,0.88)' : 'rgba(46,28,14,0.74)';
+      g.fillText('Encadré.', fx + FWp - fwp - 1.0 * S, fy + FHp - fwp / 2 + fs * 0.04);
+      g.restore();
+    }
+
+    /* passe-partout */
+    var ix = fx + fwp, iy = fy + fwp, iwp = FWp - 2 * fwp, ihp = FHp - 2 * fwp;
+    var mw = L.mw * S, mh = L.mh * S, mx = ix + (iwp - mw) / 2, my = iy + (ihp - mh) / 2;
+    var ms = matSpec();
+    g.save(); g.beginPath(); g.rect(ix, iy, iwp, ihp); g.clip();
+    g.fillStyle = '#b9b5ac'; g.fillRect(ix, iy, iwp, ihp);
+    if (ms.fab) drawFabric(g, ms.fab, mx, my, mw, mh, L.mw, L.mh);
+    else { g.fillStyle = paperPattern(g, ms.color, u, mx, my); g.fillRect(mx, my, mw, mh); }
+    /* retrait de 0,5 cm entre le bord du cadre et le passe-partout : ombre portée du cadre (lumière en haut à gauche) */
+    var depth = 0.5 * S, hole = rectPath(ix, iy, iwp, ihp), hb = { x: ix, y: iy, w: iwp, h: ihp };
+    innerShadow(g, hole, hb, { color: 'rgba(0,0,0,0.55)', blur: depth * 1.6, dx: depth * 0.6, dy: depth * 1.0 });
+    innerShadow(g, hole, hb, { color: 'rgba(0,0,0,0.38)', blur: depth * 0.3, dx: depth * 0.15, dy: depth * 0.25 });
+
+    /* ouvertures */
+    if (o.ui) { hits = []; handles = []; }
+    selGeo = null;
+    var showH = false /* dimension photo fixe : pas de poignées de redimensionnement */, bev = Math.max(0.25 * S, 2.4 * u);
+    L.open.forEach(function (op, i) {
+      var x = mx + op.x * S, y = my + op.y * S, ow = op.w * S, oh = op.h * S;
+      var inner = rectPath(x, y, ow, oh), outer = rectPath(x - bev, y - bev, ow + 2 * bev, oh + 2 * bev);
+      var ring = new Path2D(); ring.addPath(outer); ring.addPath(inner);
+      g.save(); g.clip(ring, 'evenodd');
+      g.fillStyle = ms.core; g.fillRect(x - bev, y - bev, ow + 2 * bev, oh + 2 * bev);
+      var bg = g.createLinearGradient(x - bev, y - bev, x + ow + bev, y + oh + bev);
+      bg.addColorStop(0, 'rgba(255,255,255,0.45)'); bg.addColorStop(1, 'rgba(0,0,0,0.18)');
+      g.fillStyle = bg; g.fillRect(x - bev, y - bev, ow + 2 * bev, oh + 2 * bev);
+      g.restore();
+
+      var pr = photoRect(i, op), im = slot(i).img;
+      var px = mx + pr.x * S, py = my + pr.y * S, pw = pr.w * S, ph = pr.h * S;
+      g.save(); g.clip(inner);
+      g.fillStyle = '#f7f5ef'; g.fillRect(x - 2, y - 2, ow + 4, oh + 4);
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,0.30)'; g.shadowBlur = Math.max(2 * u, 0.16 * S); g.shadowOffsetX = Math.max(0.6 * u, 0.04 * S); g.shadowOffsetY = Math.max(1.2 * u, 0.08 * S);
+      var cr = cropRect(slot(i), pr.w, pr.h);
+      g.drawImage(im, cr.sx, cr.sy, cr.sw, cr.sh, px, py, pw, ph);
+      g.restore();
+      innerShadow(g, inner, { x: x, y: y, w: ow, h: oh }, { color: 'rgba(0,0,0,0.5)', blur: Math.max(4 * u, 0.4 * S), dx: Math.max(1.5 * u, 0.12 * S), dy: Math.max(2 * u, 0.2 * S) });
+      g.restore();
+
+      if (o.ui) {
+        if (i === state.selected) selGeo = { x: x, y: y, w: ow, h: oh, op: op };
+        hits.push({ path: inner, S: S, mx: pr.mx, my: pr.my, rx0: op.rx0, rx1: op.rx1, ry0: op.ry0, ry1: op.ry1 });
+        if (i === state.selected && showH) {
+          var hs = 5 * u, xs = [x, x + ow / 2, x + ow], ys = [y, y + oh / 2, y + oh], ids = [['nw', 'n', 'ne'], ['w', null, 'e'], ['sw', 's', 'se']];
+          handles = [];
+          g.save(); g.fillStyle = '#fff'; g.strokeStyle = o.accent; g.lineWidth = 1.6 * u;
+          ids.forEach(function (row, r) { row.forEach(function (id, c) {
+            if (!id) return;
+            handles.push({ id: id, x: xs[c], y: ys[r], i: i });
+            g.beginPath(); g.rect(xs[c] - hs, ys[r] - hs, 2 * hs, 2 * hs); g.fill(); g.stroke();
+          }); });
+          if (state.hover) {
+            var lab = fmt(op.w) + ' × ' + fmt(op.h) + ' cm';
+            g.font = '400 ' + (11 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            var tw = g.measureText(lab).width + 14 * u, ly2 = y + oh / 2;
+            g.fillStyle = o.accent; g.beginPath(); g.rect(x + ow / 2 - tw / 2, ly2 - 9 * u, tw, 18 * u); g.fill();
+            g.fillStyle = '#fff'; g.fillText(lab, x + ow / 2, ly2 + 0.5 * u);
+          }
+          g.restore();
+        }
+        if (showH && state.hover && i === state.selected) {
+          g.save(); g.strokeStyle = o.accent; g.lineWidth = 2 * u; g.setLineDash([6 * u, 5 * u]);
+          g.stroke(rectPath(x - bev - 6 * u, y - bev - 6 * u, ow + 2 * bev + 12 * u, oh + 2 * bev + 12 * u));
+          g.restore();
+        }
+      }
+    });
+
+    /* vitre */
+    var gl = g.createLinearGradient(ix, iy, ix + iwp * 0.9, iy + ihp * 0.9);
+    gl.addColorStop(0, 'rgba(255,255,255,0.13)'); gl.addColorStop(0.32, 'rgba(255,255,255,0.03)'); gl.addColorStop(0.5, 'rgba(255,255,255,0)'); gl.addColorStop(0.78, 'rgba(255,255,255,0.05)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gl; g.fillRect(ix, iy, iwp, ihp);
+    g.restore();
+
+    /* marges de l'ouverture jusqu'au bord du passe-partout, pendant le déplacement */
+    if (o.ui && state.measure && selGeo) {
+      var sg = selGeo, scx = sg.x + sg.w / 2, scy = sg.y + sg.h / 2, tk2 = 5 * u;
+      var segs = [
+        { x1: mx, y1: scy, x2: sg.x, y2: scy, v: sg.op.x, hz: true },
+        { x1: sg.x + sg.w, y1: scy, x2: mx + mw, y2: scy, v: L.mw - sg.op.x - sg.op.w, hz: true },
+        { x1: scx, y1: my, x2: scx, y2: sg.y, v: sg.op.y, hz: false },
+        { x1: scx, y1: sg.y + sg.h, x2: scx, y2: my + mh, v: L.mh - sg.op.y - sg.op.h, hz: false }
+      ];
+      g.save(); g.lineCap = 'butt'; g.font = '400 ' + (11 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      segs.forEach(function (sgm) {
+        var path = new Path2D();
+        path.moveTo(sgm.x1, sgm.y1); path.lineTo(sgm.x2, sgm.y2);
+        if (sgm.hz) { path.moveTo(sgm.x1, sgm.y1 - tk2); path.lineTo(sgm.x1, sgm.y1 + tk2); path.moveTo(sgm.x2, sgm.y2 - tk2); path.lineTo(sgm.x2, sgm.y2 + tk2); }
+        else { path.moveTo(sgm.x1 - tk2, sgm.y1); path.lineTo(sgm.x1 + tk2, sgm.y1); path.moveTo(sgm.x2 - tk2, sgm.y2); path.lineTo(sgm.x2 + tk2, sgm.y2); }
+        g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 3.4 * u; g.stroke(path);
+        g.strokeStyle = o.accent; g.lineWidth = 1.5 * u; g.stroke(path);
+        var lab = fmt(Math.max(0, sgm.v)) + ' cm', tw2 = g.measureText(lab).width + 12 * u, mxp = (sgm.x1 + sgm.x2) / 2, myp = (sgm.y1 + sgm.y2) / 2;
+        g.fillStyle = o.accent; g.beginPath(); g.rect(mxp - tw2 / 2, myp - 8.5 * u, tw2, 17 * u); g.fill();
+        g.fillStyle = '#fff'; g.fillText(lab, mxp, myp + 0.5 * u);
+      });
+      g.restore();
+    }
+
+    /* guides d'alignement pendant le déplacement d'une ouverture */
+    if (o.ui && state.guides) {
+      g.save(); g.setLineDash([6 * u, 4 * u]); g.lineWidth = 1.6 * u; g.strokeStyle = o.accent;
+      state.guides.forEach(function (gd) {
+        g.beginPath();
+        if (gd.axis === 'x') { g.moveTo(mx + gd.v * S, iy); g.lineTo(mx + gd.v * S, iy + ihp); }
+        else { g.moveTo(ix, my + gd.v * S); g.lineTo(ix + iwp, my + gd.v * S); }
+        g.stroke();
+      });
+      g.restore();
+    }
+
+    /* cotes du cadre */
+    if (o.cotes) {
+      var fs2 = 11 * u;
+      g.save(); g.strokeStyle = o.ink; g.fillStyle = o.ink; g.lineWidth = Math.max(1, u); g.font = '400 ' + fs2 + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center';
+      var ly = fy + FHp + 18 * u, tk = 4 * u;
+      g.beginPath(); g.moveTo(fx, ly); g.lineTo(fx + FWp, ly); g.moveTo(fx, ly - tk); g.lineTo(fx, ly + tk); g.moveTo(fx + FWp, ly - tk); g.lineTo(fx + FWp, ly + tk); g.stroke();
+      g.textBaseline = 'top'; g.fillText(fmt(w) + ' cm', fx + FWp / 2, ly + 6 * u);
+      var lx = fx - 18 * u;
+      g.beginPath(); g.moveTo(lx, fy); g.lineTo(lx, fy + FHp); g.moveTo(lx - tk, fy); g.lineTo(lx + tk, fy); g.moveTo(lx - tk, fy + FHp); g.lineTo(lx + tk, fy + FHp); g.stroke();
+      g.translate(lx - 6 * u, fy + FHp / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'bottom'; g.fillText(fmt(h) + ' cm', 0, 0);
+      g.restore();
+    }
+    return L;
+  }
+
+  function render() {
+    raf = 0;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cssW = stage.clientWidth, cssH = stage.clientHeight;
+    if (!cssW || !cssH) return;
+    var W0 = Math.round(cssW * dpr), H0 = Math.round(cssH * dpr);
+    if (cv.width !== W0 || cv.height !== H0) { cv.width = W0; cv.height = H0; }
+    var L = computeLayout();
+    var S = Math.max(1, Math.min((W0 - 116 * dpr) / L.fw, (H0 - 108 * dpr) / L.fh));
+    drawScene(ctx, W0, H0, S, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true });
+    updateRecap(L);
+  }
+
+  /* ---------- export et téléchargement ---------- */
+  function toBlob(canvas, type, q) {
+    return new Promise(function (res, rej) { canvas.toBlob(function (b) { if (b) res(b); else rej(new Error('blob')); }, type || 'image/png', q); });
+  }
+  function setStatus(t) { $('#dlStatus').textContent = t || ''; }
+  function slug(n) { return fmt(n).replace(',', '.'); }
+  function baseName() { var L = computeLayout(); return 'encadre-' + slug(L.fw) + 'x' + slug(L.fh) + 'cm'; }
+  function renderCanvas(maxPx, cotes) {
+    var L = computeLayout(), maxDim = Math.max(L.fw, L.fh);
+    var S = maxPx / maxDim, u = S / 11;
+    var pad = Math.round(0.1 * maxPx + (cotes ? 48 * u : 0));
+    var c = newCanvas(L.fw * S + 2 * pad, L.fh * S + 2 * pad);
+    drawScene(c.getContext('2d'), c.width, c.height, S, u, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: false, cotes: cotes });
+    return c;
+  }
+  /* Dans un artefact Claude, le téléchargement passe par la capacité « downloads » ; sur un site ordinaire, par un lien de téléchargement. */
+  function saveFile(filename, blob) {
+    if (state.dl) return state.dl.save({ filename: filename, data: blob });
+    if (window.claude) return Promise.reject({ code: 'unavailable' });
+    return new Promise(function (res) {
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); res({ status: 'saved' }); }, 400);
+    });
+  }
+  function dlFailed(err) {
+    var code = err && err.code;
+    if (code === 'declined') setStatus('Téléchargement annulé.');
+    else if (code === 'unavailable') setStatus('Le téléchargement n’est pas disponible dans cette vue.');
+    else setStatus('Le téléchargement n’a pas abouti. Une capture d’écran de l’aperçu reste possible.');
+  }
+  function exportPng() {
+    setStatus('Création de l’image…');
+    var b = $('#exportBtn'); b.disabled = true;
+    toBlob(renderCanvas(2400, false), 'image/png')
+      .then(function (blob) { return saveFile(baseName() + '-apercu.png', blob); })
+      .then(function () { setStatus('Aperçu enregistré.'); }, dlFailed)
+      .then(function () { b.disabled = false; });
+  }
+
+  /* ---------- fiche de production ---------- */
+  function ficheHtml() {
+    var L = computeLayout(), f = fabricById(state.mat), now = new Date();
+    var date = now.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    var img = renderCanvas(1100, true).toDataURL('image/jpeg', 0.9);
+    function row(a, b) { return '<tr><th>' + esc(a) + '</th><td>' + b + '</td></tr>'; }
+    var cadre = row('Finition', esc(frameName())) + row('Dimensions extérieures', esc(fmt(L.fw) + ' × ' + fmt(L.fh) + ' cm')) +
+      row('Largeur du profil', esc(fmt(L.fwid) + ' cm')) + row('Zone visible', esc(fmt(L.iw) + ' × ' + fmt(L.ih) + ' cm'));
+    var mat = row('Dimensions', esc(fmt(L.mw) + ' × ' + fmt(L.mh) + ' cm')) +
+      (f ? row('Tissu', esc(f.name)) + (f.collection ? row('Collection', esc(f.collection)) : '') + row('Référence', esc(f.id)) +
+        row('Largeur réelle de la photo du tissu', f.realW > 0 ? esc(fmt(f.realW) + ' cm') : 'non renseignée (motif étalé)') : row('Matière', 'Passe-partout sans tissu'));
+    var o0 = L.open[0];
+    var open = row('Nombre', esc(String(L.open.length))) + row('Taille de chaque ouverture', esc(fmt(o0.w) + ' × ' + fmt(o0.h) + ' cm')) +
+      (L.open.length > 1 ? row('Écart prévu entre les ouvertures', esc(fmt(L.gap) + ' cm')) : '');
+    var pos = L.open.map(function (op, i) {
+      var left, top;
+      if (op.col === 0) left = esc(fmt(op.x) + ' cm du bord gauche'); else { var p = L.open[i - 1]; left = 'écart de ' + esc(fmt(op.x - (p.x + p.w)) + ' cm') + ' avec l’ouverture ' + i; }
+      if (op.row === 0) top = esc(fmt(op.y) + ' cm du bord haut'); else { var q = L.open[i - L.cols]; top = 'écart de ' + esc(fmt(op.y - (q.y + q.h)) + ' cm') + ' avec l’ouverture ' + (i - L.cols + 1); }
+      var s = slot(i);
+      return '<tr><th>Ouverture ' + (i + 1) + '</th><td>' + left + '<br>' + top + '<br><span style="color:#6f665c">Photo : ' + esc(s.sample ? 'exemple (à fournir)' : s.name) + '</span></td></tr>';
+    }).join('');
+    var last = L.open[L.open.length - 1];
+    var ctrl = row('Contrôle (dernière ouverture)', esc('marge droite ' + fmt(L.mw - last.x - last.w) + ' cm, marge basse ' + fmt(L.mh - last.y - last.h) + ' cm'));
+    return '<article class="fiche"><div class="f-head"><h2 id="ficheTitle">Fiche de production</h2><span class="f-date">Encadré. · ' + esc(date) + '</span></div>' +
+      '<div class="f-grid"><div><img src="' + img + '" alt="Aperçu de l’encadrement"></div><div style="display:grid;gap:18px">' +
+      '<div class="f-sec"><h3>Cadre</h3><table>' + cadre + '</table></div>' +
+      '<div class="f-sec"><h3>Passe-partout</h3><table>' + mat + '</table></div>' +
+      '<div class="f-sec"><h3>Ouvertures</h3><table>' + open + '</table></div></div></div>' +
+      '<div class="f-sec"><h3>Position des ouvertures, mesurée depuis le bord extérieur du passe-partout</h3><table>' + pos + ctrl + '</table></div></article>';
+  }
+  function ficheDocument(inner) {
+    var css = 'body{margin:24px;font:13px/1.55 "Courier Prime","Courier New",Courier,monospace;color:#1e1e1e;background:#fff}.fiche{max-width:860px;margin:0 auto;display:grid;gap:22px}' +
+      '.f-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #1e1e1e;padding-bottom:12px}h2{font:400 22px "Courier Prime","Courier New",monospace;margin:0}.f-date{color:#6f665c}' +
+      '.f-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}img{width:100%;height:auto;border:1px solid #ddd5c9}' +
+      'h3{font:700 11px "Courier Prime","Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;color:#a9502f;margin:0 0 10px}table{width:100%;border-collapse:collapse}' +
+      'th,td{text-align:left;padding:6px 0;border-bottom:1px solid #ddd5c9;vertical-align:top}th{color:#6f665c;font-weight:400;padding-right:14px;width:42%}';
+    return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fiche de production — Encadré.</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap"><style>' + css + '</style></head><body>' + inner + '</body></html>';
+  }
+  var ficheCache = '';
+  function openFiche() {
+    ficheCache = ficheHtml();
+    $('#fiche').innerHTML = ficheCache;
+    var d = $('#ficheDlg');
+    try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+  }
+  $('#ficheBtn').addEventListener('click', openFiche);
+  $('#ficheClose').addEventListener('click', function () { var d = $('#ficheDlg'); if (d.close) d.close(); else d.removeAttribute('open'); });
+  $('#ficheDl').addEventListener('click', function () {
+    var blob = new Blob([ficheDocument(ficheCache)], { type: 'text/html' });
+    saveFile('fiche-production-' + baseName() + '.html', blob).then(function () { setStatus('Fiche enregistrée.'); }, dlFailed);
+  });
+  $('#fichePrint').addEventListener('click', function () { try { window.print(); } catch (e) { setStatus('L’impression n’est pas disponible dans cette vue : télécharger la fiche.'); } });
+
+  /* ---------- récapitulatif ---------- */
+  function updateRecap(L) {
+    var dl = $('#recap'), rows = [], nImp = 0, k;
+    for (k = 0; k < state.count; k++) if (state.slots[k] && !state.slots[k].sample) nImp++;
+    rows.push(['Cadre', frameName() + ', ' + fmt(L.fw) + ' × ' + fmt(L.fh) + ' cm, profil ' + fmt(L.fwid) + ' cm']);
+    rows.push(['Passe-partout', matLabel()]);
+    rows.push([state.count > 1 ? state.count + ' ouvertures' : 'Ouverture', fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm' + (state.count > 1 ? ' chacune' : '')]);
+    rows.push(['Photos', nImp + ' importée' + (nImp > 1 ? 's' : '') + ' sur ' + state.count]);
+    dl.textContent = '';
+    rows.forEach(function (r) {
+      var dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = r[0]; dd.textContent = r[1]; dl.appendChild(dt); dl.appendChild(dd);
+    });
+  }
+
+  /* ---------- interface ---------- */
+  function pressed(container, attr, value) {
+    container.querySelectorAll('[' + attr + ']').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(value))); });
+  }
+  function mkChip(label, attr, val, dot) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute(attr, val); b.setAttribute('aria-pressed', 'false');
+    if (dot) { var d = document.createElement('span'); d.className = 'dot'; d.style.background = dot; b.appendChild(d); }
+    b.appendChild(document.createTextNode(label));
+    return b;
+  }
+  function mkSwatch(f) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'swt'; b.setAttribute('data-mat', f.id); b.setAttribute('aria-pressed', 'false');
+    var im = document.createElement('span'); im.className = 'img';
+    if (f.src) im.style.backgroundImage = 'url("' + String(f.src).replace(/"/g, '%22') + '")'; else im.style.backgroundColor = '#f4f1ea';
+    var t = document.createElement('span'); t.className = 't';
+    var n = document.createElement('span'); n.className = 'n'; n.textContent = f.name;
+    var c = document.createElement('span'); c.className = 'c'; c.textContent = f.collection || '';
+    t.appendChild(n); if (f.collection) t.appendChild(c);
+    b.appendChild(im); b.appendChild(t); return b;
+  }
+  function frameDot(fr) { return fr.finish === 'noir' ? '#1d1c1b' : fr.finish === 'chene' ? '#d8b98a' : (fr.color || '#8b7355'); }
+  function buildFrames() {
+    var box = $('#frames'); box.textContent = '';
+    state.frames.forEach(function (fr) { box.appendChild(mkChip(fr.name, 'data-frame', fr.id, frameDot(fr))); });
+    $('#frameField').hidden = state.frames.length < 2;
+  }
+  function buildFabrics() {
+    var box = $('#swatches'), colls = [], seen = {};
+    state.fabrics.forEach(function (f) { if (f.collection && !seen[f.collection]) { seen[f.collection] = 1; colls.push(f.collection); } });
+    if (state.coll !== 'all' && !seen[state.coll]) state.coll = 'all';
+    var cb = $('#collections'); cb.textContent = '';
+    if (colls.length > 1) {
+      cb.appendChild(mkChip('Tous', 'data-coll', 'all'));
+      colls.forEach(function (c) { cb.appendChild(mkChip(c, 'data-coll', c)); });
+    }
+    $('#collField').hidden = colls.length < 2;
+    box.textContent = '';
+    box.appendChild(mkSwatch({ id: 'white', name: 'Sans tissu', collection: 'Passe-partout brut', src: '' }));
+    state.fabrics.forEach(function (f) { if (state.coll === 'all' || f.collection === state.coll) box.appendChild(mkSwatch(f)); });
+  }
+  function buildSlotTabs() {
+    var box = $('#slotTabs'); box.textContent = '';
+    for (var i = 0; i < state.count; i++) box.appendChild(mkChip('Photo ' + (i + 1), 'data-slot', i));
+  }
+  function setField(sel, v) {
+    var el = $(sel);
+    if (document.activeElement !== el) el.value = (v === null || v === undefined || !isFinite(v)) ? '' : String(Math.round(v * 100) / 100);
+  }
+  function syncUI() {
+    var L = computeLayout();
+    pressed($('#frames'), 'data-frame', state.frameId);
+    pressed($('#counts'), 'data-count', state.count);
+    pressed($('#swatches'), 'data-mat', state.mat);
+    pressed($('#collections'), 'data-coll', state.coll);
+    pressed($('#modes'), 'data-mode', state.mode);
+    pressed($('#slotTabs'), 'data-slot', state.selected);
+    pressed($('#sizes'), 'data-size', sizeKey());
+    $('#swapFrame').hidden = Math.abs(num(state.W, 21) - num(state.H, 30)) < 0.01;
+    $('#profNote').textContent = 'largeur profil = ' + fmt(num(state.fw, 1.5)) + ' cm';
+    pressed($('#photoSizes'), 'data-photo', photoKey());
+    pressed($('#orient'), 'data-orient', num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v');
+    $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = n !== state.count && !countFits(n); });
+
+    var msgs = [];
+    if (L.k < 0.999) msgs.push('Les ouvertures sont trop grandes pour le passe-partout : elles sont réduites à ' + fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm. Réduire le nombre de photos permet de garder la dimension choisie.');
+    var hx0 = (L.mw - L.iw) / 2, hy0 = (L.mh - L.ih) / 2;
+    var hid = L.open.some(function (op) { return op.x < hx0 - 0.01 || op.y < hy0 - 0.01 || op.x + op.w > L.mw - hx0 + 0.01 || op.y + op.h > L.mh - hy0 + 0.01; });
+    if (hid) msgs.push('Une ouverture passe en partie sous le cadre : la zone visible mesure ' + fmt(L.iw) + ' × ' + fmt(L.ih) + ' cm.');
+    var note = $('#fitNote'); note.hidden = msgs.length === 0; note.textContent = msgs.join(' ');
+
+    var s = slot(state.selected);
+    $('#slotName').textContent = s.sample ? 'Photo ' + (state.selected + 1) + ' : photo d’exemple' : 'Photo ' + (state.selected + 1) + ' : ' + s.name;
+    $('#photoBtn').textContent = s.sample ? 'Importer ma photo' : 'Remplacer la photo';
+  }
+  function sizeKey() { var a = num(state.W, 21), b = num(state.H, 30); return Math.min(a, b) + 'x' + Math.max(a, b); }
+  function photoKey() { var a = num(state.ow, 10), b = num(state.oh, 15), lo = Math.min(a, b), hi = Math.max(a, b), k = '';
+    PHOTOS.forEach(function (p) { if (Math.abs(p.a - lo) < 0.01 && Math.abs(p.b - hi) < 0.01) k = p.a + 'x' + p.b; });
+    return k; }
+  /* Facteur de réduction (1 = tient sans réduction) pour n ouvertures de rw × rh dans le cadre actuel */
+  function fitK(n, rw, rh) {
+    var fwid = clamp(num(state.fw, 1.5), 0.3, 10);
+    var FW = clamp(num(state.W, 21), 2 * fwid + 3, 200), FH = clamp(num(state.H, 30), 2 * fwid + 3, 200);
+    var iw = FW - 2 * fwid, ih = FH - 2 * fwid, MW = clamp(num(state.mw, FW), 3, 200), MH = clamp(num(state.mh, FH), 3, 200);
+    var gap = clamp(num(state.gap, 2), 0, 50), insX = Math.max(0, (MW - iw) / 2), insY = Math.max(0, (MH - ih) / 2);
+    var availW = Math.max(1, MW - 2 * (insX + FIT_MARGIN)), availH = Math.max(1, MH - 2 * (insY + FIT_MARGIN)), best = 0;
+    ARR[n].forEach(function (a) { var c = a[0], r = a[1]; best = Math.max(best, Math.min(1, (availW - (c - 1) * gap) / (c * rw), (availH - (r - 1) * gap) / (r * rh))); });
+    return best;
+  }
+  function countFits(n) { return fitK(n, num(state.ow, 10), num(state.oh, 15)) >= 0.999; }
+  /* Si le nombre de photos ne tient plus avec la dimension choisie, on retient le plus grand nombre qui tient. */
+  function fixCount() {
+    var n = state.count;
+    while (n > 1 && !countFits(n)) n = COUNTS[COUNTS.indexOf(n) - 1];
+    if (n !== state.count) { state.count = n; state.selected = Math.min(state.selected, n - 1); state.off = []; buildSlotTabs(); }
+  }
+  function update() { syncUI(); requestRender(); }
+
+  /* ---------- catalogue ---------- */
+  function setCatalogue(cat) {
+    state.source = cat.source;
+    state.fabrics = (cat.tissus || []).map(function (t) { t.status = 'idle'; return t; });
+    state.frames = (cat.cadres && cat.cadres.length) ? cat.cadres : DEFAULT_FRAMES;
+    var fr = null; state.frames.forEach(function (x) { if (x.id === state.frameId) fr = x; });
+    if (!fr) { fr = state.frames[0]; state.frameId = fr.id; state.fw = fr.profile; if (state.autoOpen) { var d0 = defaultOpen(state.W, state.H, state.fw); state.ow = d0.ow; state.oh = d0.oh; } }
+    state.finish = fr.finish; state.fcolor = fr.color;
+    if (state.mat !== 'white' && !fabricById(state.mat)) state.mat = 'white';
+    if (state.mat === 'white' && !state.matChosen && state.fabrics.length) {
+      state.mat = (fabricById('marguerites') || state.fabrics[0]).id;
+    }
+    buildFrames(); buildFabrics();
+    var cur = fabricById(state.mat);
+    if (cur) ensureFabric(cur).then(update, function () { state.mat = 'white'; update(); });
+    var st = $('#catStatus');
+    if (ADMIN) {
+      st.hidden = false;
+      var label = { sheet: 'Catalogue synchronisé depuis la feuille Google', cache: 'Feuille injoignable : dernier catalogue mémorisé sur cet appareil', local: 'Catalogue des fichiers du site (aucune feuille branchée ou feuille injoignable)' }[cat.source] || 'Catalogue indisponible';
+      st.textContent = label + ' · ' + state.fabrics.length + ' tissu' + (state.fabrics.length > 1 ? 's' : '') + ' · ' + state.frames.length + ' cadre' + (state.frames.length > 1 ? 's' : '');
+    }
+    update();
+  }
+  function chooseFabric(id) {
+    state.mat = id; state.matChosen = true; update();
+    var f = fabricById(id), hint = $('#fabHint');
+    hint.textContent = '';
+    if (!f) return;
+    if (f.status !== 'ready') hint.textContent = 'Chargement du tissu…';
+    ensureFabric(f).then(function () { if (state.mat === id) hint.textContent = ''; update(); }, function () {
+      hint.textContent = 'Ce tissu n’a pas pu être chargé. Un autre tissu peut être choisi.';
+      if (state.mat === id) { state.mat = 'white'; update(); }
+    });
+  }
+
+  /* ---------- import de photo ---------- */
+  function loadImage(file, maxSide, cb) {
+    if (!file || !/^image\//.test(file.type)) return;
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
+      var c = newCanvas(im.naturalWidth * k, im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); cb(c);
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); setStatus('Cette image n’a pas pu être lue. Une photo JPEG ou PNG convient.'); };
+    im.src = url;
+  }
+  function setPhoto(i, file) {
+    loadImage(file, 2400, function (c) { state.slots[i] = { img: c, name: file.name, sample: false, ox: 0, oy: 0 }; update(); });
+  }
+
+  /* ---------- événements ---------- */
+  function onClick(sel, fn) { $(sel).addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && this.contains(b)) fn(b); }); }
+  function openDefaults() {
+    if (!state.autoOpen) return;
+    var d = defaultOpen(state.W, state.H, state.fw); state.ow = d.ow; state.oh = d.oh;
+    var L = computeLayout();
+    if (L.k < 0.999) { state.ow = Math.max(1, Math.floor(L.open[0].w * 10) / 10); state.oh = Math.max(1, Math.floor(L.open[0].h * 10) / 10); }
+  }
+  function frameChanged() { state.mw = state.W; state.mh = state.H; state.off = []; fixCount(); update(); }
+
+  onClick('#frames', function (b) {
+    var id = b.getAttribute('data-frame');
+    state.frames.forEach(function (fr) { if (fr.id === id) { state.frameId = id; state.finish = fr.finish; state.fcolor = fr.color; state.fw = fr.profile; } });
+    openDefaults(); update();
+  });
+  onClick('#counts', function (b) { state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
+  onClick('#slotTabs', function (b) { state.selected = Number(b.getAttribute('data-slot')); update(); });
+  onClick('#modes', function (b) { state.mode = b.getAttribute('data-mode'); state.showHandles = state.mode === 'window'; update(); });
+  onClick('#swatches', function (b) { chooseFabric(b.getAttribute('data-mat')); });
+  onClick('#collections', function (b) { state.coll = b.getAttribute('data-coll'); buildFabrics(); update(); });
+
+  function bindNum(id, key, lo, hi, after) {
+    var el = $(id);
+    el.addEventListener('input', function () { var v = parseFloat(this.value); if (isFinite(v) && v >= lo) { state[key] = Math.min(v, hi); after(); } });
+    el.addEventListener('change', function () { state[key] = clamp(num(parseFloat(this.value), state[key]), lo, hi); this.value = String(state[key]); after(); });
+  }
+  onClick('#sizes', function (b) {
+    var p = b.getAttribute('data-size').split('x'), w = Number(p[0]), h = Number(p[1]);
+    if (sizeKey() === w + 'x' + h) return;
+    var landscape = state.W > state.H;
+    if (landscape && w !== h) { var t = w; w = h; h = t; }
+    state.W = w; state.H = h;
+    state.slots.forEach(function (sl) { if (sl) { sl.ox = 0; sl.oy = 0; } });
+    frameChanged();
+  });
+  onClick('#photoSizes', function (b) {
+    var p = b.getAttribute('data-photo').split('x'), lo = Number(p[0]), hi = Number(p[1]);
+    if (photoKey() === lo + 'x' + hi) return;
+    var landscape = num(state.ow, 10) > num(state.oh, 15);
+    state.ow = landscape ? hi : lo; state.oh = landscape ? lo : hi;
+    state.autoOpen = false; state.off = [];
+    fixCount(); update();
+  });
+
+  $('#swapFrame').addEventListener('click', function () {
+    var t = state.W; state.W = state.H; state.H = t;
+    state.mw = state.W; state.mh = state.H;
+    t = state.ow; state.ow = state.oh; state.oh = t;
+    state.off = state.off.map(function (o) { return o ? { x: o.y, y: o.x } : o; });
+    state.slots.forEach(function (sl) { if (sl) { sl.ox = 0; sl.oy = 0; } });
+    fixCount(); update();
+  });
+  onClick('#orient', function (b) {
+    var wantH = b.getAttribute('data-orient') === 'h', a = num(state.ow, 10), c = num(state.oh, 15), lo = Math.min(a, c), hi = Math.max(a, c);
+    if ((a > c) === wantH) return;
+    state.ow = wantH ? hi : lo; state.oh = wantH ? lo : hi;
+    state.autoOpen = false; state.off = [];
+    state.slots.forEach(function (sl) { if (sl) { sl.ox = 0; sl.oy = 0; } });
+    fixCount(); update();
+  });
+  $('#resetWin').addEventListener('click', function () { state.off = []; update(); });
+  $('#recenter').addEventListener('click', function () { var s = slot(state.selected); s.ox = 0; s.oy = 0; update(); });
+  $('#photoBtn').addEventListener('click', function () { $('#photoFile').click(); });
+  $('#photoFile').addEventListener('change', function () { if (this.files[0]) setPhoto(state.selected, this.files[0]); this.value = ''; });
+  $('#exportBtn').addEventListener('click', exportPng);
+
+  /* Aimantage : une ouverture déplacée se cale sur l'alignement des autres (bords, centres), sur l'écart réglé entre ouvertures et sur le centre du passe-partout. */
+  function snapOpening(L, i, rx, ry, T) {
+    var me = L.open[i], gap = L.gap, guides = [];
+    function best(raw, size, axis) {
+      var cands = [], bestC = null;
+      L.open.forEach(function (o, j) {
+        if (j === i) return;
+        var a = axis === 'x' ? o.x : o.y, l = axis === 'x' ? o.w : o.h;
+        cands.push({ p: a, line: 0 }, { p: a + l - size, line: size }, { p: a + l / 2 - size / 2, line: size / 2 });
+        cands.push({ p: a + l + gap, line: 0 }, { p: a - gap - size, line: size });
+      });
+      var mat = axis === 'x' ? L.mw : L.mh;
+      cands.push({ p: (mat - size) / 2, line: size / 2 });
+      cands.forEach(function (c) { var d = Math.abs(c.p - raw); if (d <= T && (!bestC || d < bestC.d)) bestC = { p: c.p, line: c.line, d: d }; });
+      if (bestC) guides.push({ axis: axis, v: bestC.p + bestC.line });
+      return bestC ? bestC.p : raw;
+    }
+    var nx = best(rx, me.w, 'x'), ny = best(ry, me.h, 'y');
+    return { x: nx, y: ny, guides: guides.length ? guides : null };
+  }
+
+  /* interaction sur le canvas */
+  var drag = null;
+  function pt(e) { var r = cv.getBoundingClientRect(), k = cv.width / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; }
+  function hitTest(p) { for (var i = hits.length - 1; i >= 0; i--) { if (ctx.isPointInPath(hits[i].path, p.x, p.y)) return i; } return -1; }
+  var CUR = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
+  function handleAt(p) {
+    var r = 14 * (cv.width / Math.max(1, cv.getBoundingClientRect().width));
+    for (var k = 0; k < handles.length; k++) { if (Math.abs(p.x - handles[k].x) <= r && Math.abs(p.y - handles[k].y) <= r) return handles[k]; }
+    return null;
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    var p = pt(e), hd = handleAt(p), i;
+    if (hd) {
+      var L0 = computeLayout(), o0 = L0.open[hd.i];
+      drag = { resize: hd.id, i: hd.i, sx: p.x, sy: p.y, S: hits[hd.i].S, r0: { x: o0.x, y: o0.y, w: o0.w, h: o0.h }, mw: L0.mw, mh: L0.mh, ex: L0.edgeX, ey: L0.edgeY };
+      state.hover = true; state.measure = true; state.autoOpen = false;
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ }
+      update(); return;
+    }
+    i = hitTest(p);
+    if (i < 0) { if (state.showHandles) { state.showHandles = false; requestRender(); } return; }
+    if (state.mode === 'window') state.showHandles = true;
+    state.selected = i; state.hover = true; state.measure = state.mode === 'window';
+    var Ld = computeLayout(); drag = { i: i, x: p.x, y: p.y, rx: Ld.open[i].x, ry: Ld.open[i].y };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ }
+    cv.classList.add('is-grabbing'); update();
+  });
+  cv.addEventListener('pointermove', function (e) {
+    var p = pt(e);
+    if (drag && drag.resize) {
+      var d = drag, id = d.resize, dxc = (p.x - d.sx) / d.S, dyc = (p.y - d.sy) / d.S, r0 = d.r0;
+      var nx = r0.x, ny = r0.y, nw = r0.w, nh = r0.h;
+      if (id.indexOf('e') >= 0) nw = clamp(r0.w + dxc, 1, d.mw - d.ex - r0.x);
+      if (id.indexOf('w') >= 0) nw = clamp(r0.w - dxc, 1, r0.x + r0.w - d.ex);
+      if (id.indexOf('s') >= 0) nh = clamp(r0.h + dyc, 1, d.mh - d.ey - r0.y);
+      if (id.indexOf('n') >= 0) nh = clamp(r0.h - dyc, 1, r0.y + r0.h - d.ey);
+      nw = r1(nw); nh = r1(nh);
+      if (id.indexOf('w') >= 0) nx = r0.x + r0.w - nw;
+      if (id.indexOf('n') >= 0) ny = r0.y + r0.h - nh;
+      if (id === 'n' || id === 's') nw = r0.w;
+      if (id === 'e' || id === 'w') nh = r0.h;
+      state.ow = nw; state.oh = nh;
+      var L1 = computeLayout(), o1 = L1.open[d.i], of1 = winOff(d.i);
+      of1.x = nx - o1.bx; of1.y = ny - o1.by;
+      syncUI(); requestRender(); return;
+    }
+    if (drag) {
+      var h = hits[drag.i];
+      if (h) {
+        var dx = (p.x - drag.x) / h.S, dy = (p.y - drag.y) / h.S;
+        if (state.mode === 'photo') {
+          var s = slot(drag.i);
+          s.ox = clamp(clamp(s.ox, -h.mx, h.mx) + dx, -h.mx, h.mx);
+          s.oy = clamp(clamp(s.oy, -h.my, h.my) + dy, -h.my, h.my);
+        } else {
+          var of = winOff(drag.i), L = computeLayout(), op = L.open[drag.i];
+          drag.rx = clamp(drag.rx + dx, op.bx + h.rx0, op.bx + h.rx1);
+          drag.ry = clamp(drag.ry + dy, op.by + h.ry0, op.by + h.ry1);
+          var sn = snapOpening(L, drag.i, drag.rx, drag.ry, Math.max(0.25, 9 / h.S));
+          state.guides = sn.guides;
+          of.x = clamp(sn.x - op.bx, h.rx0, h.rx1);
+          of.y = clamp(sn.y - op.by, h.ry0, h.ry1);
+        }
+      }
+      drag.x = p.x; drag.y = p.y; requestRender(); return;
+    }
+    var hv = handleAt(p);
+    cv.style.cursor = hv ? CUR[hv.id] : '';
+    var over = !hv && hitTest(p) >= 0;
+    cv.classList.toggle('can-grab', over && state.mode === 'photo');
+    cv.classList.toggle('can-move', over && state.mode === 'window');
+  });
+  function endDrag() { if (drag) { drag = null; state.measure = false; state.guides = null; cv.classList.remove('is-grabbing'); syncUI(); requestRender(); } }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('pointerenter', function () { state.hover = true; requestRender(); });
+  cv.addEventListener('pointerleave', function () { state.hover = false; endDrag(); requestRender(); });
+
+  stage.addEventListener('dragover', function (e) { e.preventDefault(); });
+  stage.addEventListener('drop', function (e) {
+    e.preventDefault();
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    var i = hitTest(pt(e)); if (i < 0) i = state.selected;
+    state.selected = i; setPhoto(i, f);
+  });
+
+  if (window.ResizeObserver) new ResizeObserver(requestRender).observe(stage); else window.addEventListener('resize', requestRender);
+  if (document.fonts && document.fonts.load) {
+    Promise.all([document.fonts.load('400 16px "Courier Prime"', 'Encadré.'), document.fonts.load('700 12px "Courier Prime"', 'cm')]).then(requestRender, function () {});
+  }
+
+  /* ---------- téléchargement dans un artefact Claude ---------- */
+  var c0 = window.claude;
+  if (c0 && typeof c0.use === 'function') {
+    c0.use('downloads').then(function (d) { state.dl = d || null; if (!state.dl) setStatus('Le téléchargement n’est pas disponible dans cette vue.'); }, function () { state.dl = null; });
+  }
+
+  /* ---------- démarrage ---------- */
+  function snapshot() {
+    return { W: state.W, H: state.H, fw: state.fw, count: state.count, ow: state.ow, oh: state.oh, gap: state.gap, autoOpen: state.autoOpen, mat: state.mat, matChosen: state.matChosen, frameId: state.frameId };
+  }
+  function start(saved) {
+    if (saved && saved.W) {
+      ['W', 'H', 'fw', 'count', 'ow', 'oh', 'gap', 'autoOpen', 'mat', 'matChosen', 'frameId'].forEach(function (k) { if (saved[k] !== undefined) state[k] = saved[k]; });
+      if (!SIZES.some(function (d) { var a = Math.min(state.W, state.H), b = Math.max(state.W, state.H); return d[0] === a && d[1] === b; })) { state.W = 21; state.H = 30; }
+      state.mw = state.W; state.mh = state.H; state.autoOpen = false;
+      if (!photoKey()) { state.ow = 10; state.oh = 15; }
+      if (COUNTS.indexOf(state.count) < 0) state.count = 1;
+      fixCount();
+    }
+    COUNTS.forEach(function (n) { $('#counts').appendChild(mkChip(String(n), 'data-count', n)); });
+    PHOTOS.forEach(function (p) { $('#photoSizes').appendChild(mkChip(p.label, 'data-photo', p.a + 'x' + p.b)); });
+    [['v', 'Vertical'], ['h', 'Horizontal']].forEach(function (o) { $('#orient').appendChild(mkChip(o[1], 'data-orient', o[0])); });
+    SIZES.forEach(function (d) { $('#sizes').appendChild(mkChip(d[0] + ' × ' + d[1] + ' cm', 'data-size', d[0] + 'x' + d[1])); });
+    buildFrames(); buildSlotTabs(); update();
+    if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapshot);
+    window.EncadreCatalogue.load(CFG).then(setCatalogue, function () { setCatalogue({ tissus: [], cadres: [], source: 'none' }); });
+  }
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
