@@ -25,7 +25,7 @@
     fw: 1.5, W: 21, H: 30, mw: 21, mh: 30,
     count: 1, ow: 10, oh: 15, gap: 2, autoOpen: false,
     mat: 'white', matChosen: false, coll: 'all', fabrics: [], source: '',
-    selected: 0, slots: [], off: [], mode: 'photo', showHandles: false, hover: false, measure: false, guides: null, dl: null
+    selected: 0, slots: [], off: [], mode: 'window', showHandles: false, hover: false, measure: false, guides: null, dl: null
   };
 
   /* ---------- utilitaires ---------- */
@@ -542,6 +542,7 @@
     try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
   }
   $('#ficheBtn').addEventListener('click', openFiche);
+  if (CFG.ficheVisible) $('#ficheBtn').hidden = false; /* la fiche de production est réservée à Encadré. : elle est envoyée avec chaque création */
   $('#ficheClose').addEventListener('click', function () { var d = $('#ficheDlg'); if (d.close) d.close(); else d.removeAttribute('open'); });
   $('#ficheDl').addEventListener('click', function () {
     var blob = new Blob([ficheDocument(ficheCache)], { type: 'text/html' });
@@ -601,7 +602,7 @@
   function sendStatus(t, bad) { var e = $('#sendStatus'); e.textContent = t || ''; e.className = 'status' + (bad ? ' bad' : ''); }
   function openSend() {
     var n = importedPhotos().length;
-    $('#sendSummary').textContent = 'Contenu de l’envoi : ' + (n ? n + ' photo' + (n > 1 ? 's importées' : ' importée') : 'aucune photo importée (photo d’exemple non envoyée)') + ', aperçu, fiche de production et réglages.';
+    $('#sendSummary').textContent = 'Contenu de l’envoi : ' + (n ? n + ' photo' + (n > 1 ? 's importées' : ' importée') : 'aucune photo importée (photo d’exemple non envoyée)') + ', aperçu, récapitulatif et réglages.';
     sendStatus('');
     $('#sendForm').hidden = false; $('#sendDone').hidden = true; $('#sendGo').disabled = false;
     var d = $('#sendDlg');
@@ -716,7 +717,6 @@
     pressed($('#counts'), 'data-count', state.count);
     pressed($('#swatches'), 'data-mat', state.mat);
     pressed($('#collections'), 'data-coll', state.coll);
-    pressed($('#modes'), 'data-mode', state.mode);
     pressed($('#slotTabs'), 'data-slot', state.selected);
     pressed($('#sizes'), 'data-size', sizeKey());
     $('#swapFrame').hidden = Math.abs(num(state.W, 21) - num(state.H, 30)) < 0.01;
@@ -828,7 +828,6 @@
   });
   onClick('#counts', function (b) { state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
   onClick('#slotTabs', function (b) { state.selected = Number(b.getAttribute('data-slot')); update(); });
-  onClick('#modes', function (b) { state.mode = b.getAttribute('data-mode'); state.showHandles = state.mode === 'window'; update(); });
   onClick('#swatches', function (b) { chooseFabric(b.getAttribute('data-mat')); });
   onClick('#collections', function (b) { state.coll = b.getAttribute('data-coll'); buildFabrics(); update(); });
 
@@ -872,7 +871,6 @@
     fixCount(); update();
   });
   $('#resetWin').addEventListener('click', function () { state.off = []; update(); });
-  $('#recenter').addEventListener('click', function () { var s = slot(state.selected); s.ox = 0; s.oy = 0; update(); });
   $('#photoBtn').addEventListener('click', function () { $('#photoFile').click(); });
   $('#photoFile').addEventListener('change', function () { if (this.files[0]) setPhoto(state.selected, this.files[0]); this.value = ''; });
   $('#exportBtn').addEventListener('click', exportPng);
@@ -975,6 +973,46 @@
   cv.addEventListener('pointercancel', endDrag);
   cv.addEventListener('pointerenter', function () { state.hover = true; requestRender(); });
   cv.addEventListener('pointerleave', function () { state.hover = false; endDrag(); requestRender(); });
+
+  /* ---------- aperçu en plein écran (mobile) ---------- */
+  var fsEl = null, fsPrev = null;
+  function closeFs() {
+    if (!fsEl) return;
+    fsEl.remove(); fsEl = null; document.body.style.overflow = '';
+    document.removeEventListener('keydown', fsKey);
+    if (fsPrev && fsPrev.focus) { try { fsPrev.focus(); } catch (e) { /* facultatif */ } }
+  }
+  function fsKey(e) { if (e.key === 'Escape') closeFs(); }
+  function openFs() {
+    if (fsEl) return;
+    fsPrev = document.activeElement;
+    var k = Math.min(window.devicePixelRatio || 1, 2.5), cw = Math.round(window.innerWidth * k), ch = Math.round(window.innerHeight * k), big = Math.max(cw, ch);
+    if (big > 2000) { cw = Math.round(cw * 2000 / big); ch = Math.round(ch * 2000 / big); }
+    var src;
+    try {
+      /* le cadre occupe tout l'écran, cotes comprises : S = pixels par cm */
+      var L = computeLayout(), S = Math.min(0.94 * cw / (L.fw + 8.7), 0.94 * ch / (L.fh + 8.7)), c = newCanvas(cw, ch);
+      drawScene(c.getContext('2d'), cw, ch, S, S / 11, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: false, cotes: true });
+      src = c.toDataURL('image/jpeg', 0.92);
+    } catch (e) { return; }
+    fsEl = document.createElement('div');
+    fsEl.className = 'fs'; fsEl.setAttribute('role', 'dialog'); fsEl.setAttribute('aria-modal', 'true'); fsEl.setAttribute('aria-label', 'Aperçu en plein écran');
+    fsEl.innerHTML = '<img alt="Aperçu de l’encadrement" src="' + src + '"><button type="button" class="fs-close" aria-label="Fermer l’aperçu">Fermer ✕</button><p class="fs-hint">Toucher pour fermer · pincer pour zoomer</p>';
+    fsEl.addEventListener('click', closeFs);
+    document.body.appendChild(fsEl); document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', fsKey);
+    fsEl.querySelector('.fs-close').focus();
+  }
+  var tapDown = null;
+  function isNarrow() { return window.matchMedia && window.matchMedia('(max-width: 899px)').matches; }
+  cv.addEventListener('pointerdown', function (e) { tapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; });
+  cv.addEventListener('pointerup', function (e) {
+    var d = tapDown; tapDown = null;
+    if (!d || d.id !== e.pointerId || !isNarrow()) return;
+    if (Math.abs(e.clientX - d.x) < 8 && Math.abs(e.clientY - d.y) < 8 && Date.now() - d.t < 450) openFs();
+  });
+  cv.addEventListener('pointercancel', function () { tapDown = null; });
+  $('#fsOpen').addEventListener('click', openFs);
 
   stage.addEventListener('dragover', function (e) { e.preventDefault(); });
   stage.addEventListener('drop', function (e) {

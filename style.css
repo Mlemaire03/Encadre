@@ -147,6 +147,7 @@ dialog::backdrop { background: rgba(42, 37, 33, .45); }
 /* Téléphone : l'aperçu reste visible en haut, les réglages défilent dessous */
 @media (max-width: 899px) {
   .top { padding: 16px 16px 0; padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+  .top { justify-content: flex-end; }
   .brand img { height: 32px; }
   .top-note { display: none; }
   .app { padding: 0 16px 40px; }
@@ -174,4 +175,13 @@ dialog::backdrop { background: rgba(42, 37, 33, .45); }
 .send .status.bad { color: var(--accent); }
 .send-actions { position: static; padding: 4px 0 0; border-top: 0; }
 .ref { font: 700 26px/1 var(--display); letter-spacing: .12em; margin: 4px 0 8px; }
-.send [hidden], #sendBtn[hidden] { display: none !important; }
+.send [hidden], #sendBtn[hidden], #ficheBtn[hidden] { display: none !important; }
+
+/* ---------- aperçu en plein écran ---------- */
+.fs-open { display: none; position: absolute; right: 10px; bottom: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--ink); background: rgba(250, 247, 240, .92); color: var(--ink); font: 700 11px/1 var(--display, "Courier Prime", monospace); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+@media (max-width: 899px) { .fs-open { display: inline-flex; align-items: center; gap: 6px; } }
+.fs { position: fixed; inset: 0; z-index: 1000; background: var(--stage, #ebe4d9); display: grid; place-items: center; }
+.fs img { width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; touch-action: pinch-zoom; }
+.fs-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); background: var(--bg, #faf7f0); color: var(--ink); font: 700 12px/1 var(--display, "Courier Prime", monospace); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.fs-hint { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 11px; letter-spacing: .06em; color: var(--stage-ink, #6f665c); pointer-events: none; }
+.stage-hint { margin: 0; text-align: center; }
