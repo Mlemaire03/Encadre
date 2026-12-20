@@ -5,7 +5,7 @@
    Les fichiers sont stockés en privé : seule la page admin.html (avec le mot de passe) peut les lire. */
 const { Readable } = require('node:stream');
 
-const MAX_BYTES = 8 * 1024 * 1024;           // 8 Mo par fichier
+const MAX_BYTES = 4.2 * 1024 * 1024;         // 4,2 Mo par fichier (Vercel refuse de toute façon au-delà de 4,5 Mo)
 const MAX_FILES = 25;                        // fichiers par création
 const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', html: 'text/html; charset=utf-8', json: 'application/json' };
 const ID_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
