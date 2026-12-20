@@ -562,6 +562,27 @@
     return fetch(COLLECT + '?action=file&id=' + encodeURIComponent(ref) + '&name=' + encodeURIComponent(name), { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob })
       .then(function (r) { if (r.ok) return; return r.text().then(function (t) { throw new Error('HTTP ' + r.status + ' ' + String(t).replace(/\s+/g, ' ').slice(0, 220)); }); });
   }
+  /* Vercel refuse les envois de plus de 4,5 Mo : on réduit chaque fichier sous cette limite avant de l'envoyer. */
+  var SEND_MAX = 3.8 * 1024 * 1024;
+  function scaledCopy(src, f) {
+    var w = Math.max(1, Math.round((src.width || src.naturalWidth) * f)), h = Math.max(1, Math.round((src.height || src.naturalHeight) * f));
+    var c = newCanvas(w, h); c.getContext('2d').drawImage(src, 0, 0, w, h); return c;
+  }
+  function fitJpeg(src) {
+    var steps = [[1, 0.9], [1, 0.82], [1, 0.74], [0.75, 0.82], [0.55, 0.82], [0.4, 0.8], [0.28, 0.75]], i = 0;
+    function next() {
+      var st = steps[i++], c = st[0] === 1 ? src : scaledCopy(src, st[0]);
+      return toBlob(c, 'image/jpeg', st[1]).then(function (b) { return (b.size <= SEND_MAX || i >= steps.length) ? b : next(); });
+    }
+    return next();
+  }
+  function fitPng() {
+    var sizes = [1800, 1400, 1000, 700], i = 0;
+    function next() {
+      return toBlob(renderCanvas(sizes[i++], true), 'image/png').then(function (b) { return (b.size <= SEND_MAX || i >= sizes.length) ? b : next(); });
+    }
+    return next();
+  }
   function importedPhotos() {
     var out = [], k;
     for (k = 0; k < state.count; k++) if (state.slots[k] && !state.slots[k].sample) out.push(k);
@@ -598,9 +619,9 @@
     idx.forEach(function (k) {
       var sl = state.slots[k], name = 'photo-' + (k + 1) + '.jpg';
       photos.push({ fichier: name, ouverture: k + 1, nom_origine: sl.name || '', decalage_x: sl.ox || 0, decalage_y: sl.oy || 0 });
-      jobs.push(function () { return toBlob(sl.img, 'image/jpeg', 0.9).then(function (b) { return [name, b]; }); });
+      jobs.push(function () { return fitJpeg(sl.img).then(function (b) { return [name, b]; }); });
     });
-    jobs.push(function () { return toBlob(renderCanvas(1800, true), 'image/png').then(function (b) { return ['apercu.png', b]; }); });
+    jobs.push(function () { return fitPng().then(function (b) { return ['apercu.png', b]; }); });
     jobs.push(function () { return Promise.resolve(['fiche-production.html', new Blob([ficheDocument(ficheHtml())], { type: 'text/html' })]); });
     jobs.push(function () { return Promise.resolve(['creation.json', new Blob([JSON.stringify(creationJson({ ref: ref, prenom: prenom, email: email, message: message, photos: photos }), null, 2)], { type: 'application/json' })]); });
     var i = 0;
