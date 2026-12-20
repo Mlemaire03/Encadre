@@ -560,7 +560,7 @@
   }
   function sendBlob(ref, name, blob) {
     return fetch(COLLECT + '?action=file&id=' + encodeURIComponent(ref) + '&name=' + encodeURIComponent(name), { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); });
+      .then(function (r) { if (r.ok) return; return r.text().then(function (t) { throw new Error('HTTP ' + r.status + ' ' + String(t).replace(/\s+/g, ' ').slice(0, 220)); }); });
   }
   function importedPhotos() {
     var out = [], k;
@@ -614,8 +614,8 @@
     }
     next().then(function () {
       $('#sendRef').textContent = ref; $('#sendForm').hidden = true; $('#sendDone').hidden = false;
-    }, function () {
-      go.disabled = false; sendStatus('L’envoi n’a pas abouti. La connexion est peut-être interrompue : il suffit de réessayer.', true);
+    }, function (err) {
+      go.disabled = false; sendStatus('L’envoi n’a pas abouti' + (err && err.message ? ' (' + err.message + ')' : '') + '. Il suffit de réessayer ; si cela se répète, merci de prévenir Encadré.', true);
     });
   }
   if (COLLECT) {
