@@ -53,7 +53,15 @@
     stops.forEach(function (s) { gr.addColorStop(s[0], s[1]); });
     return gr;
   }
+  var SAMPLE = null;   /* photo d'exemple fournie (js/sample.js), chargée avant le démarrage */
+  function loadSample(done) {
+    if (!window.ENCADRE_SAMPLE) { done(); return; }
+    var im = new Image();
+    im.onload = function () { SAMPLE = im; done(); }; im.onerror = function () { done(); };
+    im.src = window.ENCADRE_SAMPLE;
+  }
   function makeSample(i) {
+    if (SAMPLE) return SAMPLE;
     var v = i % 6, c, g, W, H, k, t;
     if (v === 0 || v === 2 || v === 4) { W = 600; H = 900; } else { W = 900; H = 600; }
     c = newCanvas(W, H); g = c.getContext('2d');
@@ -905,12 +913,13 @@
     }
     COUNTS.forEach(function (n) { $('#counts').appendChild(mkChip(String(n), 'data-count', n)); });
     PHOTOS.forEach(function (p) { $('#photoSizes').appendChild(mkChip(p.label, 'data-photo', p.a + 'x' + p.b)); });
-    [['v', 'Vertical'], ['h', 'Horizontal']].forEach(function (o) { $('#orient').appendChild(mkChip(o[1], 'data-orient', o[0])); });
+    [['v', 'Verticale'], ['h', 'Horizontale']].forEach(function (o) { $('#orient').appendChild(mkChip(o[1], 'data-orient', o[0])); });
     SIZES.forEach(function (d) { $('#sizes').appendChild(mkChip(d[0] + ' × ' + d[1] + ' cm', 'data-size', d[0] + 'x' + d[1])); });
     buildFrames(); buildSlotTabs(); update();
     if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapshot);
     window.EncadreCatalogue.load(CFG).then(setCatalogue, function () { setCatalogue({ tissus: [], cadres: [], source: 'none' }); });
   }
   var hot = window.claude && window.claude.hot;
-  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+  function go(saved) { loadSample(function () { start(saved); }); }
+  if (hot && hot.ready) hot.ready(go); else go((hot && hot.data) || {});
 })();
