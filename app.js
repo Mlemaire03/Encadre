@@ -22,8 +22,8 @@
 
   var state = {
     frames: DEFAULT_FRAMES, frameId: 'noir', finish: 'noir', fcolor: '',
-    fw: 1.5, W: 21, H: 30, mw: 21, mh: 30,
-    count: 1, ow: 10, oh: 15, gap: 2, autoOpen: false,
+    fw: 1.5, W: 26, H: 26, mw: 26, mh: 26,
+    count: 1, ow: 7.5, oh: 10, gap: 2, autoOpen: false,
     mat: 'white', matChosen: false, coll: 'all', fabrics: [], source: '',
     selected: 0, slots: [], off: [], mode: 'window', showHandles: false, hover: false, measure: false, guides: null, dl: null
   };
@@ -769,7 +769,7 @@
     state.finish = fr.finish; state.fcolor = fr.color;
     if (state.mat !== 'white' && !fabricById(state.mat)) state.mat = 'white';
     if (state.mat === 'white' && !state.matChosen && state.fabrics.length) {
-      state.mat = (fabricById('marguerites') || state.fabrics[0]).id;
+      state.mat = (fabricById('rayures-grises') || state.fabrics[0]).id;
     }
     buildFrames(); buildFabrics();
     var cur = fabricById(state.mat);
@@ -974,41 +974,37 @@
   cv.addEventListener('pointerenter', function () { state.hover = true; requestRender(); });
   cv.addEventListener('pointerleave', function () { state.hover = false; endDrag(); requestRender(); });
 
-  /* ---------- aperçu en plein écran (mobile) ---------- */
-  var fsEl = null, fsPrev = null;
+  /* ---------- aperçu en plein écran (mobile) ----------
+     L'aperçu lui-même passe en plein écran : on peut y déplacer les ouvertures, la position est conservée à la fermeture. */
+  var fsOn = false, fsPrev = null, fsBtn = null, fsHint = null;
+  function fsKey(e) { if (e.key === 'Escape') closeFs(); }
   function closeFs() {
-    if (!fsEl) return;
-    fsEl.remove(); fsEl = null; document.body.style.overflow = '';
+    if (!fsOn) return;
+    fsOn = false; endDrag();
+    stage.classList.remove('is-fs'); document.body.classList.remove('fs-lock');
+    if (fsBtn) { fsBtn.remove(); fsBtn = null; }
+    if (fsHint) { fsHint.remove(); fsHint = null; }
     document.removeEventListener('keydown', fsKey);
+    state.hover = false; requestRender();
     if (fsPrev && fsPrev.focus) { try { fsPrev.focus(); } catch (e) { /* facultatif */ } }
   }
-  function fsKey(e) { if (e.key === 'Escape') closeFs(); }
   function openFs() {
-    if (fsEl) return;
-    fsPrev = document.activeElement;
-    var k = Math.min(window.devicePixelRatio || 1, 2.5), cw = Math.round(window.innerWidth * k), ch = Math.round(window.innerHeight * k), big = Math.max(cw, ch);
-    if (big > 2000) { cw = Math.round(cw * 2000 / big); ch = Math.round(ch * 2000 / big); }
-    var src;
-    try {
-      /* le cadre occupe tout l'écran, cotes comprises : S = pixels par cm */
-      var L = computeLayout(), S = Math.min(0.94 * cw / (L.fw + 8.7), 0.94 * ch / (L.fh + 8.7)), c = newCanvas(cw, ch);
-      drawScene(c.getContext('2d'), cw, ch, S, S / 11, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: false, cotes: true });
-      src = c.toDataURL('image/jpeg', 0.92);
-    } catch (e) { return; }
-    fsEl = document.createElement('div');
-    fsEl.className = 'fs'; fsEl.setAttribute('role', 'dialog'); fsEl.setAttribute('aria-modal', 'true'); fsEl.setAttribute('aria-label', 'Aperçu en plein écran');
-    fsEl.innerHTML = '<img alt="Aperçu de l’encadrement" src="' + src + '"><button type="button" class="fs-close" aria-label="Fermer l’aperçu">Fermer ✕</button><p class="fs-hint">Toucher pour fermer · pincer pour zoomer</p>';
-    fsEl.addEventListener('click', closeFs);
-    document.body.appendChild(fsEl); document.body.style.overflow = 'hidden';
+    if (fsOn) return;
+    fsOn = true; fsPrev = document.activeElement;
+    stage.classList.add('is-fs'); document.body.classList.add('fs-lock');
+    fsBtn = document.createElement('button'); fsBtn.type = 'button'; fsBtn.className = 'fs-close'; fsBtn.textContent = 'Fermer ✕'; fsBtn.setAttribute('aria-label', 'Fermer le plein écran');
+    fsBtn.addEventListener('click', closeFs);
+    fsHint = document.createElement('p'); fsHint.className = 'fs-hint'; fsHint.textContent = 'Glisser une ouverture pour la déplacer';
+    stage.appendChild(fsBtn); stage.appendChild(fsHint);
     document.addEventListener('keydown', fsKey);
-    fsEl.querySelector('.fs-close').focus();
+    fsBtn.focus(); requestRender();
   }
   var tapDown = null;
   function isNarrow() { return window.matchMedia && window.matchMedia('(max-width: 899px)').matches; }
-  cv.addEventListener('pointerdown', function (e) { tapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; });
+  cv.addEventListener('pointerdown', function (e) { tapDown = fsOn ? null : { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; });
   cv.addEventListener('pointerup', function (e) {
     var d = tapDown; tapDown = null;
-    if (!d || d.id !== e.pointerId || !isNarrow()) return;
+    if (!d || fsOn || d.id !== e.pointerId || !isNarrow()) return;
     if (Math.abs(e.clientX - d.x) < 8 && Math.abs(e.clientY - d.y) < 8 && Date.now() - d.t < 450) openFs();
   });
   cv.addEventListener('pointercancel', function () { tapDown = null; });
@@ -1041,9 +1037,9 @@
   function start(saved) {
     if (saved && saved.W) {
       ['W', 'H', 'fw', 'count', 'ow', 'oh', 'gap', 'autoOpen', 'mat', 'matChosen', 'frameId'].forEach(function (k) { if (saved[k] !== undefined) state[k] = saved[k]; });
-      if (!SIZES.some(function (d) { var a = Math.min(state.W, state.H), b = Math.max(state.W, state.H); return d[0] === a && d[1] === b; })) { state.W = 21; state.H = 30; }
+      if (!SIZES.some(function (d) { var a = Math.min(state.W, state.H), b = Math.max(state.W, state.H); return d[0] === a && d[1] === b; })) { state.W = 26; state.H = 26; }
       state.mw = state.W; state.mh = state.H; state.autoOpen = false;
-      if (!photoKey()) { state.ow = 10; state.oh = 15; }
+      if (!photoKey()) { state.ow = 7.5; state.oh = 10; }
       if (COUNTS.indexOf(state.count) < 0) state.count = 1;
       fixCount();
     }
