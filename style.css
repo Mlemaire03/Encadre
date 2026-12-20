@@ -161,3 +161,17 @@ dialog::backdrop { background: rgba(42, 37, 33, .45); }
   .dims { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- envoi de la création ---------- */
+.send { padding: 28px; gap: 14px; }
+.send h2 { font: 400 21px/1.15 var(--display); margin: 0 0 4px; }
+.send form, .send #sendDone { display: grid; gap: 14px; }
+.fld { display: grid; gap: 6px; }
+.fld input, .fld textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line-strong); background: #fff; font: inherit; color: var(--ink); border-radius: 0; }
+.fld input:focus, .fld textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chk { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; font-size: 12.5px; line-height: 1.5; }
+.chk input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ink); }
+.send .status.bad { color: var(--accent); }
+.send-actions { position: static; padding: 4px 0 0; border-top: 0; }
+.ref { font: 700 26px/1 var(--display); letter-spacing: .12em; margin: 4px 0 8px; }
+.send [hidden], #sendBtn[hidden] { display: none !important; }

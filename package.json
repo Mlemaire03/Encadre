@@ -1,0 +1,8 @@
+{
+  "name": "encadre",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Configurateur Encadré. : site statique et réception des créations de test",
+  "engines": { "node": "22.x" },
+  "dependencies": { "@vercel/blob": "^3.0.0" }
+}

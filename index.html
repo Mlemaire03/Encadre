@@ -104,6 +104,7 @@
         <div class="actions">
           <button type="button" class="btn primary" id="exportBtn">Télécharger l'aperçu</button>
           <button type="button" class="btn" id="ficheBtn">Fiche de production</button>
+          <button type="button" class="btn" id="sendBtn" hidden>Envoyer ma création</button>
         </div>
         <p class="status" id="dlStatus" aria-live="polite"></p>
       </section>
@@ -112,6 +113,31 @@
 </main>
 
 <footer class="foot"><p>Encadré<span>.</span> — fait main, fait avec amour</p></footer>
+
+<dialog id="sendDlg" aria-labelledby="sendTitle">
+  <div class="fiche-wrap send">
+    <form id="sendForm" novalidate>
+      <h2 id="sendTitle">Envoyer ma création</h2>
+      <p class="hint">Cette version est en test. L'envoi transmet à Encadré. les réglages choisis, l'aperçu, la fiche de production et les photos importées, pour que la création puisse être étudiée.</p>
+      <p class="hint" id="sendSummary"></p>
+      <label class="fld"><span class="lab">Prénom</span><input id="sendName" type="text" autocomplete="given-name" maxlength="60" required></label>
+      <label class="fld"><span class="lab">E-mail (facultatif, pour recevoir une réponse)</span><input id="sendMail" type="email" autocomplete="email" maxlength="120"></label>
+      <label class="fld"><span class="lab">Une remarque sur l'application ? (facultatif)</span><textarea id="sendMsg" rows="3" maxlength="800"></textarea></label>
+      <label class="chk"><input id="sendOk" type="checkbox"><span>J'accepte que mes photos et mes réglages soient transmis à Encadré. pour ce test. Ils ne servent qu'à tester l'application, ne sont pas partagés et sont supprimés sur simple demande.</span></label>
+      <p class="status" id="sendStatus" aria-live="polite"></p>
+      <div class="fiche-actions send-actions">
+        <button type="submit" class="btn primary" id="sendGo">Envoyer</button>
+        <button type="button" class="btn quiet" id="sendCancel">Annuler</button>
+      </div>
+    </form>
+    <div id="sendDone" hidden>
+      <h2>Merci !</h2>
+      <p class="hint">La création a bien été envoyée. Cette référence permet de la retrouver :</p>
+      <p class="ref" id="sendRef"></p>
+      <div class="fiche-actions send-actions"><button type="button" class="btn primary" id="sendClose">Fermer</button></div>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="ficheDlg" aria-labelledby="ficheTitle">
   <div class="fiche-wrap">

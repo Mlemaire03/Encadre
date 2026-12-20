@@ -549,6 +549,83 @@
   });
   $('#fichePrint').addEventListener('click', function () { try { window.print(); } catch (e) { setStatus('L’impression n’est pas disponible dans cette vue : télécharger la fiche.'); } });
 
+  /* ---------- envoi de la création (version test) ----------
+     Actif seulement si config.js contient collecte: true. Les fichiers partent un par un vers api/collect (Vercel). */
+  var COLLECT = CFG.collecte ? (CFG.collectUrl || 'api/collect') : '';
+  function newRef() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '', a = new Uint8Array(8), i;
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    for (i = 0; i < 8; i++) out += chars.charAt(a[i] % chars.length) + (i === 3 ? '-' : '');
+    return out;
+  }
+  function sendBlob(ref, name, blob) {
+    return fetch(COLLECT + '?action=file&id=' + encodeURIComponent(ref) + '&name=' + encodeURIComponent(name), { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); });
+  }
+  function importedPhotos() {
+    var out = [], k;
+    for (k = 0; k < state.count; k++) if (state.slots[k] && !state.slots[k].sample) out.push(k);
+    return out;
+  }
+  function creationJson(info) {
+    var L = computeLayout(), f = (state.fabrics || []).filter(function (x) { return x.id === state.mat; })[0];
+    return {
+      reference: info.ref, date: new Date().toISOString(), prenom: info.prenom, email: info.email, commentaire: info.message,
+      cadre: { finition: state.frameId, largeur_cm: L.fw, hauteur_cm: L.fh, profil_cm: L.fwid },
+      ouvertures: { nombre: state.count, largeur_cm: num(state.ow, 10), hauteur_cm: num(state.oh, 15) },
+      tissu: f ? { id: f.id, nom: f.name } : { id: state.mat, nom: state.mat === 'white' ? 'Sans tissu' : state.mat },
+      photos: info.photos, appareil: (navigator.userAgent || '').slice(0, 160)
+    };
+  }
+  function sendStatus(t, bad) { var e = $('#sendStatus'); e.textContent = t || ''; e.className = 'status' + (bad ? ' bad' : ''); }
+  function openSend() {
+    var n = importedPhotos().length;
+    $('#sendSummary').textContent = 'Contenu de l’envoi : ' + (n ? n + ' photo' + (n > 1 ? 's importées' : ' importée') : 'aucune photo importée (photo d’exemple non envoyée)') + ', aperçu, fiche de production et réglages.';
+    sendStatus('');
+    $('#sendForm').hidden = false; $('#sendDone').hidden = true; $('#sendGo').disabled = false;
+    var d = $('#sendDlg');
+    try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+  }
+  function closeSend() { var d = $('#sendDlg'); if (d.close) d.close(); else d.removeAttribute('open'); }
+  function doSend(e) {
+    e.preventDefault();
+    var prenom = $('#sendName').value.trim(), email = $('#sendMail').value.trim(), message = $('#sendMsg').value.trim();
+    if (!prenom) { sendStatus('Le prénom est à renseigner.', true); $('#sendName').focus(); return; }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { sendStatus('L’adresse e-mail ne semble pas valide.', true); $('#sendMail').focus(); return; }
+    if (!$('#sendOk').checked) { sendStatus('Le consentement est nécessaire pour envoyer la création.', true); return; }
+    var ref = newRef(), idx = importedPhotos(), jobs = [], photos = [], go = $('#sendGo');
+    go.disabled = true; sendStatus('Préparation des fichiers…');
+    idx.forEach(function (k) {
+      var sl = state.slots[k], name = 'photo-' + (k + 1) + '.jpg';
+      photos.push({ fichier: name, ouverture: k + 1, nom_origine: sl.name || '', decalage_x: sl.ox || 0, decalage_y: sl.oy || 0 });
+      jobs.push(function () { return toBlob(sl.img, 'image/jpeg', 0.9).then(function (b) { return [name, b]; }); });
+    });
+    jobs.push(function () { return toBlob(renderCanvas(1800, true), 'image/png').then(function (b) { return ['apercu.png', b]; }); });
+    jobs.push(function () { return Promise.resolve(['fiche-production.html', new Blob([ficheDocument(ficheHtml())], { type: 'text/html' })]); });
+    jobs.push(function () { return Promise.resolve(['creation.json', new Blob([JSON.stringify(creationJson({ ref: ref, prenom: prenom, email: email, message: message, photos: photos }), null, 2)], { type: 'application/json' })]); });
+    var i = 0;
+    function next() {
+      if (i >= jobs.length) return Promise.resolve();
+      var n = ++i;
+      return jobs[n - 1]().then(function (pair) {
+        sendStatus('Envoi ' + n + ' sur ' + jobs.length + '…');
+        return sendBlob(ref, pair[0], pair[1]);
+      }).then(next);
+    }
+    next().then(function () {
+      $('#sendRef').textContent = ref; $('#sendForm').hidden = true; $('#sendDone').hidden = false;
+    }, function () {
+      go.disabled = false; sendStatus('L’envoi n’a pas abouti. La connexion est peut-être interrompue : il suffit de réessayer.', true);
+    });
+  }
+  if (COLLECT) {
+    $('#sendBtn').hidden = false;
+    $('#sendBtn').addEventListener('click', openSend);
+    $('#sendForm').addEventListener('submit', doSend);
+    $('#sendCancel').addEventListener('click', closeSend);
+    $('#sendClose').addEventListener('click', closeSend);
+  }
+
   /* ---------- récapitulatif ---------- */
   function updateRecap(L) {
     var dl = $('#recap'), rows = [], nImp = 0, k;

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Encadré. — Créations reçues</title>
+<link rel="icon" href="favicon.png">
+<style>
+@font-face { font-family: "Courier Prime"; src: url("courier-prime-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Courier Prime"; src: url("courier-prime-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+:root { --bg: #faf7f0; --paper: #fdfbf7; --ink: #1e1e1e; --muted: #6f665c; --line: #e3dccf; --accent: #a9502f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 "Courier Prime", "Courier New", monospace; }
+header { padding: 22px 20px 8px; max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+header img { height: 34px; }
+header h1 { font-size: 14px; letter-spacing: .12em; text-transform: uppercase; margin: 0; font-weight: 700; }
+main { max-width: 980px; margin: 0 auto; padding: 8px 20px 60px; }
+.btn { min-height: 44px; padding: 0 18px; border: 1px solid var(--ink); background: transparent; cursor: pointer; font: 700 12px "Courier Prime", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.btn:hover { background: var(--ink); color: #fff; }
+.btn.primary { background: var(--ink); color: #fff; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.quiet { border-color: transparent; text-decoration: underline; text-underline-offset: 4px; padding: 0 6px; }
+.login { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0; }
+.login input { flex: 1 1 220px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ink); background: #fff; font: inherit; border-radius: 0; }
+.msg { min-height: 1.5em; color: var(--muted); margin: 6px 0 14px; }
+.msg.bad { color: var(--accent); }
+.item { background: var(--paper); border: 1px solid var(--line); padding: 14px 16px; margin: 0 0 12px; display: grid; gap: 6px; }
+.item .top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.item .ref { font-weight: 700; letter-spacing: .12em; }
+.item .meta { color: var(--muted); font-size: 12.5px; }
+.item .sum { font-size: 13px; }
+.item .cmt { font-style: italic; }
+.detail { display: grid; gap: 14px; padding-top: 10px; border-top: 1px solid var(--line); margin-top: 6px; }
+.detail img.prev { max-width: 100%; max-height: 520px; justify-self: start; border: 1px solid var(--line); background: #ebe4d9; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.photos figure { margin: 0; display: grid; gap: 6px; }
+.photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--line); background: #ebe4d9; }
+.photos figcaption { font-size: 12px; color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+iframe.fiche { width: 100%; height: 640px; border: 1px solid var(--line); background: #fff; }
+h3 { margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-encadre.png" alt="Encadré.">
+  <h1>Créations reçues</h1>
+</header>
+<main>
+  <form class="login" id="login">
+    <input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe">
+    <button class="btn primary" type="submit">Afficher</button>
+    <button class="btn" type="button" id="refresh" hidden>Actualiser</button>
+  </form>
+  <p class="msg" id="msg"></p>
+  <div id="list"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+(function () {
+  var API = 'api/collect', pw = '', $ = function (s) { return document.querySelector(s); };
+  try { pw = sessionStorage.getItem('enc_pw') || ''; } catch (e) {}
+  function msg(t, bad) { var m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (bad ? ' bad' : ''); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function api(q) { return fetch(API + '?' + q, { headers: { 'x-admin-password': pw }, cache: 'no-store' }); }
+  function fileBlob(id, name) {
+    return api('action=file&id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(name)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); });
+  }
+  function saveBlob(blob, filename) {
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
+  function fmtDate(d) { try { return new Date(d).toLocaleString('fr-CH', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return d; } }
+  function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
+  function sumText(r) {
+    if (!r) return '';
+    var p = [];
+    if (r.cadre) p.push('cadre ' + esc(r.cadre.finition) + ' ' + String(r.cadre.largeur_cm).replace('.', ',') + ' × ' + String(r.cadre.hauteur_cm).replace('.', ',') + ' cm');
+    if (r.ouvertures) p.push(r.ouvertures.nombre + ' ouverture' + (r.ouvertures.nombre > 1 ? 's' : '') + ' ' + String(r.ouvertures.largeur_cm).replace('.', ',') + ' × ' + String(r.ouvertures.hauteur_cm).replace('.', ',') + ' cm');
+    if (r.tissu) p.push(esc(r.tissu.nom));
+    return p.join(' · ');
+  }
+  function render(items) {
+    var box = $('#list'); box.innerHTML = '';
+    if (!items.length) { msg('Aucune création reçue pour le moment.'); return; }
+    msg(items.length + ' création' + (items.length > 1 ? 's' : '') + ' reçue' + (items.length > 1 ? 's' : '') + '.');
+    items.forEach(function (it) {
+      var d = document.createElement('article'); d.className = 'item';
+      d.innerHTML = '<div class="top"><span><span class="ref">' + esc(it.id) + '</span> · ' + esc(it.prenom || 'Sans prénom') + (it.email ? ' · ' + esc(it.email) : '') + '</span><span class="meta">' + esc(fmtDate(it.date)) + '</span></div>' +
+        '<div class="sum">' + sumText(it.resume) + '</div>' + (it.commentaire ? '<div class="cmt">« ' + esc(it.commentaire) + ' »</div>' : '') +
+        '<div class="row"><button class="btn" type="button">Ouvrir</button></div><div class="detail" hidden></div>';
+      var btn = d.querySelector('button'), det = d.querySelector('.detail'), loaded = false;
+      btn.addEventListener('click', function () {
+        if (loaded) { det.hidden = !det.hidden; btn.textContent = det.hidden ? 'Ouvrir' : 'Fermer'; return; }
+        btn.disabled = true; btn.textContent = 'Chargement…';
+        openDetail(it, det).then(function () { loaded = true; det.hidden = false; btn.disabled = false; btn.textContent = 'Fermer'; }, function () { btn.disabled = false; btn.textContent = 'Ouvrir'; msg('Impossible de charger cette création.', true); });
+      });
+      box.appendChild(d);
+    });
+  }
+  function openDetail(it, det) {
+    var names = it.files.map(function (f) { return f.name; }), sizes = {};
+    it.files.forEach(function (f) { sizes[f.name] = f.size; });
+    var photos = names.filter(function (n) { return /^photo-\d+\.jpg$/.test(n); }).sort();
+    var jobs = [];
+    var html = '';
+    var urls = {};
+    function want(n) { if (names.indexOf(n) < 0) return Promise.resolve(); return fileBlob(it.id, n).then(function (b) { urls[n] = { blob: b, url: URL.createObjectURL(b) }; }); }
+    return Promise.all([want('apercu.png'), want('fiche-production.html'), want('creation.json')].concat(photos.map(want))).then(function () {
+      if (urls['apercu.png']) html += '<h3>Aperçu</h3><img class="prev" alt="Aperçu" src="' + urls['apercu.png'].url + '"><div class="row"><button class="btn" data-dl="apercu.png">Télécharger l’aperçu</button></div>';
+      if (photos.length) {
+        html += '<h3>Photos déposées (' + photos.length + ')</h3><div class="photos">' + photos.map(function (n) {
+          return '<figure><img alt="' + n + '" src="' + urls[n].url + '"><figcaption>' + n + ' · ' + kb(sizes[n]) + '</figcaption><button class="btn" data-dl="' + n + '">Télécharger</button></figure>';
+        }).join('') + '</div>';
+      } else html += '<h3>Photos déposées</h3><p class="meta">Aucune photo importée dans cette création (photo d’exemple uniquement).</p>';
+      if (urls['fiche-production.html']) html += '<h3>Fiche de production</h3><div class="row"><button class="btn" data-dl="fiche-production.html">Télécharger la fiche</button><button class="btn quiet" data-toggle="fiche">Afficher / masquer</button></div><iframe class="fiche" sandbox title="Fiche de production" src="' + urls['fiche-production.html'].url + '" hidden></iframe>';
+      if (urls['creation.json']) html += '<div class="row"><button class="btn quiet" data-dl="creation.json">Télécharger les réglages (JSON)</button></div>';
+      html += '<div class="row"><button class="btn primary" data-zip="1">Tout télécharger (.zip)</button></div>';
+      det.innerHTML = html;
+      det.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.dl) saveBlob(urls[b.dataset.dl].blob, it.id + '-' + b.dataset.dl);
+        else if (b.dataset.toggle) { var f = det.querySelector('iframe.fiche'); f.hidden = !f.hidden; }
+        else if (b.dataset.zip) zipAll(it, urls, b);
+      });
+    });
+  }
+  function zipAll(it, urls, b) {
+    if (!window.JSZip) { msg('Le zip n’est pas disponible (bibliothèque non chargée) : télécharger les fichiers un à un.', true); return; }
+    b.disabled = true; var old = b.textContent; b.textContent = 'Préparation…';
+    var z = new window.JSZip();
+    Object.keys(urls).forEach(function (n) { z.file(n, urls[n].blob); });
+    z.generateAsync({ type: 'blob' }).then(function (blob) { saveBlob(blob, 'encadre-' + it.id + '.zip'); }, function () { msg('Le zip n’a pas pu être créé.', true); })
+      .then(function () { b.disabled = false; b.textContent = old; });
+  }
+  function load() {
+    msg('Chargement…');
+    api('action=list').then(function (r) {
+      if (r.status === 401) { try { sessionStorage.removeItem('enc_pw'); } catch (e) {} $('#refresh').hidden = true; throw new Error('mdp'); }
+      if (!r.ok) throw new Error('srv');
+      return r.json();
+    }).then(function (j) { $('#refresh').hidden = false; render(j.items || []); }, function (e) {
+      msg(e && e.message === 'mdp' ? 'Mot de passe incorrect (ou ADMIN_PASSWORD non défini sur Vercel).' : 'Le serveur ne répond pas : vérifier que le stockage Blob est relié au projet.', true);
+    });
+  }
+  $('#login').addEventListener('submit', function (e) {
+    e.preventDefault(); pw = $('#pw').value || pw; if (!pw) { msg('Saisir le mot de passe.', true); return; }
+    try { sessionStorage.setItem('enc_pw', pw); } catch (x) {}
+    load();
+  });
+  $('#refresh').addEventListener('click', load);
+  if (pw) load();
+})();
+</script>
+</body>
+</html>

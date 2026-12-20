@@ -9,5 +9,10 @@ window.ENCADRE_CONFIG = {
 
   /* Repli : fichiers livrés avec le site (utilisés si le lien Google est vide ou injoignable). */
   tissusLocal: 'tissus.csv',
-  cadresLocal: 'cadres.csv'
+  cadresLocal: 'cadres.csv',
+
+  /* Envoi des créations pendant la phase de test.
+     true = le bouton « Envoyer ma création » apparaît (nécessite le dossier api/ et le stockage Blob sur Vercel).
+     false = le bouton est masqué. */
+  collecte: true
 };
