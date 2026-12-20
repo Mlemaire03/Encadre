@@ -3,7 +3,6 @@
    - BLOB_READ_WRITE_TOKEN : ajoutée automatiquement quand le stockage « Blob » est relié au projet
    - ADMIN_PASSWORD : mot de passe de la page admin.html
    Les fichiers sont stockés en privé : seule la page admin.html (avec le mot de passe) peut les lire. */
-const { put, list, get } = require('@vercel/blob');
 const { Readable } = require('node:stream');
 
 const MAX_BYTES = 8 * 1024 * 1024;           // 8 Mo par fichier
@@ -32,6 +31,7 @@ async function readBody(req, max) {
   return Buffer.concat(chunks);
 }
 async function readText(pathname) {
+  const { get } = require('@vercel/blob');
   const r = await get(pathname, { access: 'private', useCache: false });
   if (!r || !r.stream) return null;
   return new Response(r.stream).text();
@@ -39,6 +39,7 @@ async function readText(pathname) {
 
 module.exports = async function handler(req, res) {
   try {
+    const { put, list, get } = require('@vercel/blob');
     const q = new URL(req.url, 'http://x').searchParams;
     const action = q.get('action');
 
@@ -99,6 +100,6 @@ module.exports = async function handler(req, res) {
   } catch (e) {
     if (e && e.code === 413) return send(res, 413, { error: 'too large' });
     console.error(e);
-    return send(res, 500, { error: 'server' });
+    return send(res, 500, { error: 'server', detail: String((e && e.message) || e).slice(0, 300) });
   }
 };
