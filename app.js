@@ -675,7 +675,10 @@
   }
   function mkSwatch(f) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'swt'; b.setAttribute('data-mat', f.id); b.setAttribute('aria-pressed', 'false');
+    var out = f.inStock === false;
+    if (out) { b.classList.add('is-out'); b.disabled = true; b.setAttribute('aria-label', f.name + ' : hors stock'); }
     var im = document.createElement('span'); im.className = 'img';
+    if (out) { var bd = document.createElement('span'); bd.className = 'stock'; bd.textContent = 'Hors stock'; im.appendChild(bd); }
     if (f.src) im.style.backgroundImage = 'url("' + String(f.src).replace(/"/g, '%22') + '")'; else im.style.backgroundColor = '#f4f1ea';
     var t = document.createElement('span'); t.className = 't';
     var n = document.createElement('span'); n.className = 'n'; n.textContent = f.name;
@@ -686,7 +689,14 @@
   function frameDot(fr) { return fr.finish === 'noir' ? '#1d1c1b' : fr.finish === 'chene' ? '#d8b98a' : (fr.color || '#8b7355'); }
   function buildFrames() {
     var box = $('#frames'); box.textContent = '';
-    state.frames.forEach(function (fr) { box.appendChild(mkChip(fr.name, 'data-frame', fr.id, frameDot(fr))); });
+    state.frames.forEach(function (fr) {
+      var c = mkChip(fr.name, 'data-frame', fr.id, frameDot(fr));
+      if (fr.inStock === false) {
+        c.classList.add('is-out'); c.disabled = true; c.setAttribute('aria-label', fr.name + ' : hors stock');
+        var t = document.createElement('span'); t.className = 'tag-out'; t.textContent = 'Hors stock'; c.appendChild(t);
+      }
+      box.appendChild(c);
+    });
     $('#frameField').hidden = state.frames.length < 2;
   }
   function buildFabrics() {
@@ -764,12 +774,14 @@
     state.source = cat.source;
     state.fabrics = (cat.tissus || []).map(function (t) { t.status = 'idle'; return t; });
     state.frames = (cat.cadres && cat.cadres.length) ? cat.cadres : DEFAULT_FRAMES;
-    var fr = null; state.frames.forEach(function (x) { if (x.id === state.frameId) fr = x; });
-    if (!fr) { fr = state.frames[0]; state.frameId = fr.id; state.fw = fr.profile; if (state.autoOpen) { var d0 = defaultOpen(state.W, state.H, state.fw); state.ow = d0.ow; state.oh = d0.oh; } }
+    var fr = null; state.frames.forEach(function (x) { if (x.id === state.frameId && x.inStock !== false) fr = x; });
+    if (!fr) { fr = state.frames.filter(function (x) { return x.inStock !== false; })[0] || state.frames[0]; state.frameId = fr.id; state.fw = fr.profile; if (state.autoOpen) { var d0 = defaultOpen(state.W, state.H, state.fw); state.ow = d0.ow; state.oh = d0.oh; } }
     state.finish = fr.finish; state.fcolor = fr.color;
-    if (state.mat !== 'white' && !fabricById(state.mat)) state.mat = 'white';
-    if (state.mat === 'white' && !state.matChosen && state.fabrics.length) {
-      state.mat = (fabricById('rayures-grises') || state.fabrics[0]).id;
+    var stocked = state.fabrics.filter(function (x) { return x.inStock !== false; });
+    if (state.mat !== 'white' && (!fabricById(state.mat) || fabricById(state.mat).inStock === false)) state.mat = 'white';
+    if (state.mat === 'white' && !state.matChosen && stocked.length) {
+      var dflt = fabricById('rayures-grises');
+      state.mat = ((dflt && dflt.inStock !== false) ? dflt : stocked[0]).id;
     }
     buildFrames(); buildFabrics();
     var cur = fabricById(state.mat);
@@ -783,6 +795,7 @@
     update();
   }
   function chooseFabric(id) {
+    var pick0 = fabricById(id); if (pick0 && pick0.inStock === false) return;
     state.mat = id; state.matChosen = true; update();
     var f = fabricById(id), hint = $('#fabHint');
     hint.textContent = '';
@@ -823,6 +836,7 @@
 
   onClick('#frames', function (b) {
     var id = b.getAttribute('data-frame');
+    if (state.frames.some(function (fr) { return fr.id === id && fr.inStock === false; })) return;
     state.frames.forEach(function (fr) { if (fr.id === id) { state.frameId = id; state.finish = fr.finish; state.fcolor = fr.color; state.fw = fr.profile; } });
     openDefaults(); update();
   });

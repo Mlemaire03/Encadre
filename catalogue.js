@@ -50,8 +50,8 @@
       if (!nom || !img) return;
       var id = slug(pick(o, ['id', 'reference', 'ref'])) || slug(nom);
       if (seen[id]) return; seen[id] = 1;
-      if (!yes(pick(o, ['disponible', 'dispo', 'actif', 'en_stock']), true)) return;
       out.push({
+        inStock: yes(pick(o, ['disponible', 'dispo', 'actif', 'en_stock']), true),
         id: id, name: nom, collection: pick(o, ['collection', 'famille', 'categorie']) || '',
         src: img, realW: numFr(pick(o, ['largeur_reelle_cm', 'largeur_reelle', 'largeur_cm', 'largeur']), 0),
         order: numFr(pick(o, ['ordre', 'order', 'position']), 1000 + idx)
@@ -66,9 +66,9 @@
       var nom = pick(o, ['nom', 'name']); if (!nom) return;
       var id = slug(pick(o, ['id', 'reference', 'ref'])) || slug(nom);
       if (seen[id]) return; seen[id] = 1;
-      if (!yes(pick(o, ['disponible', 'dispo', 'actif', 'en_stock']), true)) return;
       var hex = pick(o, ['couleur', 'color']);
       out.push({
+        inStock: yes(pick(o, ['disponible', 'dispo', 'actif', 'en_stock']), true),
         id: id, name: nom, finish: key(pick(o, ['finition', 'finish'])) || 'noir',
         color: /^#?[0-9a-f]{6}$/i.test(hex) ? (hex[0] === '#' ? hex : '#' + hex) : '',
         profile: numFr(pick(o, ['profil_cm', 'profil', 'largeur_profil_cm']), 1.5),
