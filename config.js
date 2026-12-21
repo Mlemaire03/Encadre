@@ -8,8 +8,8 @@ window.ENCADRE_CONFIG = {
   cadresCsv: '',
 
   /* Repli : fichiers livrés avec le site (utilisés si le lien Google est vide ou injoignable). */
-  tissusLocal: 'tissus.csv',
-  cadresLocal: 'cadres.csv',
+  tissusLocal: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRXnRc25orWSVurDOPW59bXdlRSSaGFHVgPLAcH4Llyf-YbV8EIQI-fIBHSqhtU1g/pub?gid=1009997260&single=true&output=csv',
+  cadresLocal: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRXnRc25orWSVurDOPW59bXdlRSSaGFHVgPLAcH4Llyf-YbV8EIQI-fIBHSqhtU1g/pub?gid=1690854233&single=true&output=csv',
 
   /* Envoi des créations pendant la phase de test.
      true = le bouton « Envoyer ma création » apparaît (nécessite le dossier api/ et le stockage Blob sur Vercel).
