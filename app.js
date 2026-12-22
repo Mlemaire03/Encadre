@@ -371,7 +371,7 @@
           }); });
           if (state.hover) {
             var lab = fmt(op.w) + ' × ' + fmt(op.h) + ' cm';
-            g.font = '400 ' + (11 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.font = '400 ' + (12 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
             var tw = g.measureText(lab).width + 14 * u, ly2 = y + oh / 2;
             g.fillStyle = o.accent; g.beginPath(); g.rect(x + ow / 2 - tw / 2, ly2 - 9 * u, tw, 18 * u); g.fill();
             g.fillStyle = '#fff'; g.fillText(lab, x + ow / 2, ly2 + 0.5 * u);
@@ -401,7 +401,7 @@
         { x1: scx, y1: my, x2: scx, y2: sg.y, v: sg.op.y, hz: false },
         { x1: scx, y1: sg.y + sg.h, x2: scx, y2: my + mh, v: L.mh - sg.op.y - sg.op.h, hz: false }
       ];
-      g.save(); g.lineCap = 'butt'; g.font = '400 ' + (11 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.save(); g.lineCap = 'butt'; g.font = '400 ' + (12 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
       segs.forEach(function (sgm) {
         var path = new Path2D();
         path.moveTo(sgm.x1, sgm.y1); path.lineTo(sgm.x2, sgm.y2);
@@ -430,7 +430,7 @@
 
     /* cotes du cadre */
     if (o.cotes) {
-      var fs2 = 11 * u;
+      var fs2 = 12 * u;
       g.save(); g.strokeStyle = o.ink; g.fillStyle = o.ink; g.lineWidth = Math.max(1, u); g.font = '400 ' + fs2 + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center';
       var ly = fy + FHp + 18 * u, tk = 4 * u;
       g.beginPath(); g.moveTo(fx, ly); g.lineTo(fx + FWp, ly); g.moveTo(fx, ly - tk); g.lineTo(fx, ly + tk); g.moveTo(fx + FWp, ly - tk); g.lineTo(fx + FWp, ly + tk); g.stroke();
@@ -589,6 +589,20 @@
     for (k = 0; k < state.count; k++) if (state.slots[k] && !state.slots[k].sample) out.push(k);
     return out;
   }
+  /* ---------- qualité des photos ---------- */
+  var MIN_DPI = 200;   /* en dessous, l'impression risque d'être floue */
+  function qualityMessage(L) {
+    var low = importedPhotos().filter(function (k) {
+      var sl = state.slots[k], op = L.open[k];
+      if (!op || !sl.pw || !sl.ph) return false;
+      /* la photo couvre tout l'emplacement : le côté le moins défini fixe la résolution */
+      return Math.min(sl.pw / (op.w / 2.54), sl.ph / (op.h / 2.54)) < MIN_DPI * 0.98;
+    }).map(function (k) { return k + 1; });
+    if (!low.length) return '';
+    var qui = low.length > 1 ? 'les photos ' + low.slice(0, -1).join(', ') + ' et ' + low[low.length - 1] : 'la photo ' + low[0];
+    return 'Qualité un peu faible pour ' + qui + ' : risque de flou à l’impression. Si possible, utiliser la photo d’origine ou un format plus petit. L’envoi reste possible.';
+  }
+  function showQuality(sel, text) { var e = $(sel); e.hidden = !text; if (e.textContent !== text) e.textContent = text; }
   function creationJson(info) {
     var L = computeLayout(), f = (state.fabrics || []).filter(function (x) { return x.id === state.mat; })[0];
     return {
@@ -603,6 +617,7 @@
   function openSend() {
     var n = importedPhotos().length;
     $('#sendSummary').textContent = 'Contenu de l’envoi : ' + (n ? n + ' photo' + (n > 1 ? 's importées' : ' importée') : 'aucune photo importée (photo d’exemple non envoyée)') + ', aperçu, récapitulatif et réglages.';
+    showQuality('#sendQual', qualityMessage(computeLayout()));
     sendStatus('');
     $('#sendForm').hidden = false; $('#sendDone').hidden = true; $('#sendGo').disabled = false;
     var d = $('#sendDlg');
@@ -646,15 +661,17 @@
     $('#sendForm').addEventListener('submit', doSend);
     $('#sendCancel').addEventListener('click', closeSend);
     $('#sendClose').addEventListener('click', closeSend);
+  } else {
+    $('#exportBtn').classList.add('primary'); /* sans envoi, le téléchargement reste le bouton principal */
   }
 
   /* ---------- récapitulatif ---------- */
   function updateRecap(L) {
     var dl = $('#recap'), rows = [], nImp = 0, k;
     for (k = 0; k < state.count; k++) if (state.slots[k] && !state.slots[k].sample) nImp++;
-    rows.push(['Cadre', frameName() + ', ' + fmt(L.fw) + ' × ' + fmt(L.fh) + ' cm, profil ' + fmt(L.fwid) + ' cm']);
+    rows.push(['Cadre', frameName() + ', ' + fmt(L.fw) + ' × ' + fmt(L.fh) + ' cm, bord ' + fmt(L.fwid) + ' cm']);
     rows.push(['Passe-partout', matLabel()]);
-    rows.push([state.count > 1 ? state.count + ' ouvertures' : 'Ouverture', fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm' + (state.count > 1 ? ' chacune' : '')]);
+    rows.push(['Format', fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm' + (state.count > 1 ? ' chacune' : '')]);
     rows.push(['Photos', nImp + ' importée' + (nImp > 1 ? 's' : '') + ' sur ' + state.count]);
     dl.textContent = '';
     rows.forEach(function (r) {
@@ -730,21 +747,25 @@
     pressed($('#slotTabs'), 'data-slot', state.selected);
     pressed($('#sizes'), 'data-size', sizeKey());
     $('#swapFrame').hidden = Math.abs(num(state.W, 21) - num(state.H, 30)) < 0.01;
-    $('#profNote').textContent = 'largeur profil = ' + fmt(num(state.fw, 1.5)) + ' cm';
+    $('#profNote').textContent = 'bord du cadre = ' + fmt(num(state.fw, 1.5)) + ' cm';
     pressed($('#photoSizes'), 'data-photo', photoKey());
     pressed($('#orient'), 'data-orient', num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v');
     $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = n !== state.count && !countFits(n); });
 
+    $('#countNote').hidden = photoKey() === '3.7x5' || !$('#counts').querySelector('button:disabled');
+    $('#countNote').textContent = 'Choisir un format plus petit pour ajouter ' + (countFits(2) ? 'davantage de' : 'plusieurs') + ' photos.';
+
     var msgs = [];
-    if (L.k < 0.999) msgs.push('Les ouvertures sont trop grandes pour le passe-partout : elles sont réduites à ' + fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm. Réduire le nombre de photos permet de garder la dimension choisie.');
+    if (L.k < 0.999) msgs.push('Les photos sont trop grandes pour le passe-partout : elles sont réduites à ' + fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm. Réduire le nombre de photos permet de garder le format choisi.');
     var hx0 = (L.mw - L.iw) / 2, hy0 = (L.mh - L.ih) / 2;
     var hid = L.open.some(function (op) { return op.x < hx0 - 0.01 || op.y < hy0 - 0.01 || op.x + op.w > L.mw - hx0 + 0.01 || op.y + op.h > L.mh - hy0 + 0.01; });
-    if (hid) msgs.push('Une ouverture passe en partie sous le cadre : la zone visible mesure ' + fmt(L.iw) + ' × ' + fmt(L.ih) + ' cm.');
+    if (hid) msgs.push('Une photo passe en partie sous le cadre : la zone visible mesure ' + fmt(L.iw) + ' × ' + fmt(L.ih) + ' cm.');
     var note = $('#fitNote'); note.hidden = msgs.length === 0; note.textContent = msgs.join(' ');
+    showQuality('#qualNote', qualityMessage(L));
 
     var s = slot(state.selected);
     $('#slotName').textContent = s.sample ? 'Photo ' + (state.selected + 1) + ' : photo d’exemple' : 'Photo ' + (state.selected + 1) + ' : ' + s.name;
-    $('#photoBtn').textContent = s.sample ? 'Importer ma photo' : 'Remplacer la photo';
+    $('#photoBtn').textContent = s.sample ? 'Importer une photo' : 'Remplacer la photo';
   }
   function sizeKey() { var a = num(state.W, 21), b = num(state.H, 30); return Math.min(a, b) + 'x' + Math.max(a, b); }
   function photoKey() { var a = num(state.ow, 10), b = num(state.oh, 15), lo = Math.min(a, b), hi = Math.max(a, b), k = '';
@@ -815,13 +836,13 @@
       var k = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
       var c = newCanvas(im.naturalWidth * k, im.naturalHeight * k);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); cb(c);
+      URL.revokeObjectURL(url); cb(c, im.naturalWidth, im.naturalHeight);
     };
     im.onerror = function () { URL.revokeObjectURL(url); setStatus('Cette image n’a pas pu être lue. Une photo JPEG ou PNG convient.'); };
     im.src = url;
   }
   function setPhoto(i, file) {
-    loadImage(file, 2400, function (c) { state.slots[i] = { img: c, name: file.name, sample: false, ox: 0, oy: 0 }; update(); });
+    loadImage(file, 2400, function (c, pw, ph) { state.slots[i] = { img: c, name: file.name, pw: pw, ph: ph, sample: false, ox: 0, oy: 0 }; update(); });
   }
 
   /* ---------- événements ---------- */
@@ -1008,7 +1029,7 @@
     stage.classList.add('is-fs'); document.body.classList.add('fs-lock');
     fsBtn = document.createElement('button'); fsBtn.type = 'button'; fsBtn.className = 'fs-close'; fsBtn.textContent = 'Fermer ✕'; fsBtn.setAttribute('aria-label', 'Fermer le plein écran');
     fsBtn.addEventListener('click', closeFs);
-    fsHint = document.createElement('p'); fsHint.className = 'fs-hint'; fsHint.textContent = 'Glisser une ouverture pour la déplacer';
+    fsHint = document.createElement('p'); fsHint.className = 'fs-hint'; fsHint.textContent = 'Glisser une photo pour la déplacer';
     stage.appendChild(fsBtn); stage.appendChild(fsHint);
     document.addEventListener('keydown', fsKey);
     fsBtn.focus(); requestRender();

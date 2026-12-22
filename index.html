@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Encadré. — Créer son encadrement</title>
-<meta name="claude:search" content="Configurateur d'encadrement sur mesure : choisir la taille du cadre, le nombre d'ouvertures, importer ses photos et choisir le tissu du passe-partout, avec un aperçu en direct à l'échelle. Style épuré et chaleureux, écru et terracotta, inspiré des boutiques de décoration. Aussi appelé simulateur d'encadrement ou créateur de cadre photo.">
+<meta name="claude:search" content="Configurateur d'encadrement sur mesure : choisir la taille du cadre, le nombre de photos, importer ses photos et choisir le tissu du passe-partout, avec un aperçu en direct à l'échelle. Style épuré et chaleureux, écru et terracotta, inspiré des boutiques de décoration. Aussi appelé simulateur d'encadrement ou créateur de cadre photo.">
 <meta name="description" content="Encadré. — créer un encadrement personnalisé : cadre, photos, passe-partout en tissu.">
 <meta name="theme-color" content="#faf7f0">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -28,7 +28,7 @@
     <div class="stage-col">
       <div class="stage-box">
         <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'encadrement"></canvas><button type="button" class="fs-open" id="fsOpen" aria-label="Afficher l'aperçu en plein écran">Plein écran ⤢</button></div>
-        <p class="hint small stage-hint">Utilise l’aperçu pour déplacer l’ouverture.</p>
+        <p class="hint small stage-hint">Glisser une photo dans l’aperçu pour la déplacer.</p>
       </div>
     </div>
 
@@ -48,7 +48,7 @@
       </section>
 
       <section class="step" aria-labelledby="s2">
-        <h2 id="s2"><span class="num">02</span>Les ouvertures</h2>
+        <h2 id="s2"><span class="num">02</span>Le format</h2>
         <div class="field">
           <span class="lab">Dimension photo</span>
           <div class="chips" id="photoSizes"></div>
@@ -57,10 +57,11 @@
         <div class="field">
           <span class="lab">Nombre de photos</span>
           <div class="chips" id="counts"></div>
+          <p class="hint small" id="countNote" hidden>Choisir un format plus petit pour ajouter plusieurs photos.</p>
         </div>
         <p class="note" id="fitNote" hidden></p>
-        <p class="hint">Dans l'aperçu, glisser une ouverture pour la déplacer. Un aimantage aide à les aligner.</p>
-        <button type="button" class="btn quiet" id="resetWin">Recentrer les ouvertures</button>
+        <p class="hint">Glisser une photo dans l'aperçu pour la déplacer. Un aimantage aide à les aligner.</p>
+        <button type="button" class="btn quiet" id="resetWin">Recentrer les photos</button>
       </section>
 
       <section class="step" aria-labelledby="s3">
@@ -76,7 +77,8 @@
             <button type="button" class="btn" id="photoBtn">Importer une photo</button>
           </div>
         </div>
-        <p class="hint">Les photos affichées sont des exemples. Chaque photo remplit son ouverture.</p>
+        <p class="note" id="qualNote" role="status" hidden></p>
+        <p class="hint">Les photos affichées sont des exemples. Chaque photo remplit tout son emplacement.</p>
         <input class="sr" type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-label="Choisir une photo">
       </section>
 
@@ -94,9 +96,9 @@
         <h2 id="s5">Récapitulatif</h2>
         <dl id="recap"></dl>
         <div class="actions">
-          <button type="button" class="btn primary" id="exportBtn">Télécharger l'aperçu</button>
+          <button type="button" class="btn primary" id="sendBtn" hidden>Envoyer ma création</button>
+          <button type="button" class="btn" id="exportBtn">Télécharger l'aperçu</button>
           <button type="button" class="btn" id="ficheBtn" hidden>Fiche de production</button>
-          <button type="button" class="btn" id="sendBtn" hidden>Envoyer ma création</button>
         </div>
         <p class="status" id="dlStatus" aria-live="polite"></p>
       </section>
@@ -112,6 +114,7 @@
       <h2 id="sendTitle">Envoyer ma création</h2>
       <p class="hint">Cette version est en test. L'envoi transmet à Encadré. les réglages choisis, l'aperçu, un récapitulatif et les photos importées, pour que la création puisse être étudiée.</p>
       <p class="hint" id="sendSummary"></p>
+      <p class="note" id="sendQual" hidden></p>
       <label class="fld"><span class="lab">Prénom</span><input id="sendName" type="text" autocomplete="given-name" maxlength="60" required></label>
       <label class="fld"><span class="lab">E-mail (facultatif, pour recevoir une réponse)</span><input id="sendMail" type="email" autocomplete="email" maxlength="120"></label>
       <label class="fld"><span class="lab">Une remarque sur l'application ? (facultatif)</span><textarea id="sendMsg" rows="3" maxlength="800"></textarea></label>
