@@ -23,7 +23,7 @@
   var state = {
     frames: DEFAULT_FRAMES, frameId: 'noir', finish: 'noir', fcolor: '',
     fw: 1.5, W: 26, H: 26, mw: 26, mh: 26,
-    count: 1, ow: 7.5, oh: 10, gap: 2, autoOpen: false,
+    count: 1, ow: 10, oh: 7.5, gap: 2, autoOpen: false,
     mat: 'white', matChosen: false, coll: 'all', fabrics: [], source: '',
     selected: 0, slots: [], off: [], mode: 'window', showHandles: false, hover: false, measure: false, guides: null, dl: null
   };
@@ -1074,7 +1074,7 @@
       ['W', 'H', 'fw', 'count', 'ow', 'oh', 'gap', 'autoOpen', 'mat', 'matChosen', 'frameId'].forEach(function (k) { if (saved[k] !== undefined) state[k] = saved[k]; });
       if (!SIZES.some(function (d) { var a = Math.min(state.W, state.H), b = Math.max(state.W, state.H); return d[0] === a && d[1] === b; })) { state.W = 26; state.H = 26; }
       state.mw = state.W; state.mh = state.H; state.autoOpen = false;
-      if (!photoKey()) { state.ow = 7.5; state.oh = 10; }
+      if (!photoKey()) { state.ow = 10; state.oh = 7.5; }
       if (COUNTS.indexOf(state.count) < 0) state.count = 1;
       fixCount();
     }
