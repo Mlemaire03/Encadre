@@ -211,11 +211,12 @@ body.is-wizard .foot { display: none; }
 body.is-wizard .layout { flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "stage" "nav" "panel" "bar"; }
 body.is-wizard .stage-col { display: contents; }
 body.is-wizard .stage-box { grid-area: stage; position: static; z-index: auto; display: flex; flex-direction: column; min-height: 0; padding: 0 0 6px; background: none; box-shadow: none; }
-body.is-wizard .stage { height: clamp(160px, 31vh, 360px); height: clamp(160px, 31dvh, 360px); }
+body.is-wizard .stage { height: clamp(220px, 47vh, 480px); height: clamp(220px, 47dvh, 480px); }
+@media (max-width: 899px) and (max-height: 720px) { body.is-wizard .stage { height: clamp(200px, 42vh, 480px); height: clamp(200px, 42dvh, 480px); } }
 body.is-wizard .stage-hint { display: none; }
 
 body.is-wizard .wiz-nav { grid-area: nav; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.wiz-step { min-height: 44px; padding: 8px 0 6px; border: 0; border-top: 3px solid var(--line); background: transparent; cursor: pointer; font-size: 12px; letter-spacing: .02em; color: var(--muted); text-align: center; }
+.wiz-step { min-height: 40px; padding: 8px 0 6px; border: 0; border-top: 3px solid var(--line); background: transparent; cursor: pointer; font-size: 12px; letter-spacing: .02em; color: var(--muted); text-align: center; }
 .wiz-step.is-done { border-top-color: var(--line-strong); }
 .wiz-step[aria-current="step"] { border-top-color: var(--accent); color: var(--ink); font-weight: 700; }
 
@@ -244,3 +245,17 @@ body.fs-lock .wiz-nav, body.fs-lock .wiz-bar { display: none; }
   body.is-wizard .stage { flex: 1 1 auto; height: auto; min-height: 0; }
   body.is-wizard .stage.is-fs { flex: none; height: 100vh; height: 100dvh; }
 }
+
+/* ---------- pastilles d'information « i » ---------- */
+.lab-row { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.info { position: relative; flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: transparent; color: var(--muted); font: italic 700 12px/1 var(--display); cursor: pointer; display: inline-grid; place-items: center; }
+.info::after { content: ""; position: absolute; inset: -11px; }
+.info:hover, .info[aria-expanded="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.info[hidden], .field[hidden] { display: none !important; }
+.info-text { margin: 0; padding: 8px 12px; border-left: 2px solid var(--accent); background: var(--paper); color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* étape photos : plus compacte */
+.field.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.photo-panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; padding: 12px 14px; }
+.photo-panel .name { font-size: 13px; }
+.photo-panel .btn { min-height: 42px; padding: 0 16px; }

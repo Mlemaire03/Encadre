@@ -745,6 +745,7 @@
   function buildSlotTabs() {
     var box = $('#slotTabs'); box.textContent = '';
     for (var i = 0; i < state.count; i++) box.appendChild(mkChip('Photo ' + (i + 1), 'data-slot', i));
+    $('#slotField').hidden = state.count < 2;
   }
   function setField(sel, v) {
     var el = $(sel);
@@ -759,12 +760,13 @@
     pressed($('#slotTabs'), 'data-slot', state.selected);
     pressed($('#sizes'), 'data-size', sizeKey());
     $('#swapFrame').hidden = Math.abs(num(state.W, 21) - num(state.H, 30)) < 0.01;
-    $('#profNote').textContent = 'bord du cadre = ' + fmt(num(state.fw, 1.5)) + ' cm';
+    $('#profNote').textContent = 'Bord du cadre = ' + fmt(num(state.fw, 1.5)) + ' cm';
     pressed($('#photoSizes'), 'data-photo', photoKey());
     pressed($('#orient'), 'data-orient', num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v');
     $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = n !== state.count && !countFits(n); });
 
-    $('#countNote').hidden = photoKey() === '3.7x5' || !$('#counts').querySelector('button:disabled');
+    var cInfo = $('#countInfo'), cRel = !(photoKey() === '3.7x5' || !$('#counts').querySelector('button:disabled'));
+    cInfo.hidden = !cRel; if (!cRel) infoSet(cInfo, false);
     $('#countNote').textContent = 'Choisir un format plus petit pour ajouter ' + (countFits(2) ? 'davantage de' : 'plusieurs') + ' photos.';
 
     var msgs = [];
@@ -917,7 +919,16 @@
     state.slots.forEach(function (sl) { if (sl) { sl.ox = 0; sl.oy = 0; } });
     fixCount(); update();
   });
-  $('#resetWin').addEventListener('click', function () { state.off = []; update(); });
+  /* pastilles « i » : au clic (mobile) ou au survol (souris) */
+  function infoSet(b, on) { var t = $('#' + b.getAttribute('aria-controls')); if (t) t.hidden = !on; b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  var canHover = !!(window.matchMedia && window.matchMedia('(hover: hover)').matches);
+  Array.prototype.forEach.call(document.querySelectorAll('.info'), function (b) {
+    b.addEventListener('click', function () { var pin = b.getAttribute('data-pin') !== '1'; b.setAttribute('data-pin', pin ? '1' : '0'); infoSet(b, pin); });
+    if (canHover) {
+      b.addEventListener('mouseenter', function () { infoSet(b, true); });
+      b.addEventListener('mouseleave', function () { infoSet(b, b.getAttribute('data-pin') === '1'); });
+    }
+  });
   $('#photoBtn').addEventListener('click', function () { $('#photoFile').click(); });
   $('#photoFile').addEventListener('change', function () { if (this.files[0]) setPhoto(state.selected, this.files[0]); this.value = ''; });
   $('#exportBtn').addEventListener('click', exportPng);
@@ -1114,8 +1125,7 @@
     stage.classList.add('is-fs'); document.body.classList.add('fs-lock');
     fsBtn = document.createElement('button'); fsBtn.type = 'button'; fsBtn.className = 'fs-close'; fsBtn.textContent = 'Fermer ✕'; fsBtn.setAttribute('aria-label', 'Fermer le plein écran');
     fsBtn.addEventListener('click', closeFs);
-    fsHint = document.createElement('p'); fsHint.className = 'fs-hint'; fsHint.textContent = 'Glisser une photo pour la déplacer\n' + ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 'Pincer ou double toucher pour zoomer' : 'Molette ou double clic pour zoomer');
-    stage.appendChild(fsBtn); stage.appendChild(fsHint);
+    stage.appendChild(fsBtn);
     document.addEventListener('keydown', fsKey);
     fsBtn.focus(); requestRender();
   }

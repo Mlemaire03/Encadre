@@ -28,7 +28,6 @@
     <div class="stage-col">
       <div class="stage-box">
         <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'encadrement"></canvas><button type="button" class="fs-open" id="fsOpen" aria-label="Afficher l'aperçu en plein écran">Plein écran ⤢</button></div>
-        <p class="hint small stage-hint">Glisser une photo dans l’aperçu pour la déplacer.</p>
       </div>
     </div>
 
@@ -42,9 +41,9 @@
           <div class="chips" id="frames"></div>
         </div>
         <div class="field">
-          <span class="lab">Dimension du cadre</span>
+          <div class="lab-row"><span class="lab">Dimension du cadre</span><button type="button" class="info" id="profInfo" aria-controls="profNote" aria-expanded="false" aria-label="Plus d’informations : dimension du cadre">i</button></div>
+          <p class="info-text" id="profNote" hidden></p>
           <div class="chips" id="sizes"></div>
-          <p class="hint small" id="profNote"></p>
           <button type="button" class="btn quiet" id="swapFrame" hidden>Inverser le sens</button>
         </div>
       </section>
@@ -52,27 +51,26 @@
       <section class="step" aria-labelledby="s2">
         <h2 id="s2"><span class="num">02</span>Le format</h2>
         <div class="field">
-          <span class="lab">Dimension photo</span>
+          <div class="lab-row"><span class="lab">Dimension photo</span><button type="button" class="info" id="photoInfo" aria-controls="photoNote" aria-expanded="false" aria-label="Plus d’informations : dimension photo">i</button></div>
+          <p class="info-text" id="photoNote" hidden>Une seule dimension par cadre : toutes les photos ont le même format.</p>
           <div class="chips" id="photoSizes"></div>
-          <p class="hint small">Une seule dimension par cadre : toutes les photos ont le même format.</p>
         </div>
         <div class="field">
-          <span class="lab">Nombre de photos</span>
+          <div class="lab-row"><span class="lab">Nombre de photos</span><button type="button" class="info" id="countInfo" aria-controls="countNote" aria-expanded="false" aria-label="Plus d’informations : nombre de photos" hidden>i</button></div>
+          <p class="info-text" id="countNote" hidden>Choisir un format plus petit pour ajouter davantage de photos.</p>
           <div class="chips" id="counts"></div>
-          <p class="hint small" id="countNote" hidden>Choisir un format plus petit pour ajouter plusieurs photos.</p>
         </div>
         <p class="note" id="fitNote" hidden></p>
-        <p class="hint">Glisser une photo dans l'aperçu pour la déplacer. Un aimantage aide à les aligner.</p>
-        <button type="button" class="btn quiet" id="resetWin">Recentrer les photos</button>
+        <p class="hint">Utiliser l’aperçu pour déplacer votre photo dans le cadre.</p>
       </section>
 
       <section class="step" aria-labelledby="s3">
         <h2 id="s3"><span class="num">03</span>Les photos</h2>
-        <div class="field">
-          <span class="lab">Orientation des photos</span>
+        <div class="field inline">
+          <span class="lab">Orientation</span>
           <div class="chips" id="orient"></div>
         </div>
-        <div class="field"><div class="chips" id="slotTabs"></div></div>
+        <div class="field" id="slotField"><div class="chips" id="slotTabs"></div></div>
         <div class="photo-panel">
           <p class="name" id="slotName"></p>
           <div class="photo-actions">
@@ -80,7 +78,6 @@
           </div>
         </div>
         <p class="note" id="qualNote" role="status" hidden></p>
-        <p class="hint">Les photos affichées sont des exemples. Chaque photo remplit tout son emplacement.</p>
         <input class="sr" type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-label="Choisir une photo">
       </section>
 
