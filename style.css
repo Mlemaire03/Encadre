@@ -47,7 +47,7 @@ button, input { font: inherit; color: inherit; }
 .stage-col { min-width: 0; align-self: stretch; }
 .stage-box { position: sticky; top: 20px; display: grid; gap: 14px; }
 .stage { position: relative; height: clamp(460px, 78vh, 900px); background: var(--stage); overflow: hidden; }
-.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .stage canvas.can-grab { cursor: grab; }
 .stage canvas.can-move { cursor: move; }
 .stage canvas.is-grabbing { cursor: grabbing; }
@@ -193,5 +193,54 @@ dialog::backdrop { background: rgba(42, 37, 33, .45); }
 body.fs-lock { overflow: hidden; }
 .is-fs .fs-open { display: none; }
 .fs-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); background: var(--bg, #faf7f0); color: var(--ink); font: 700 12px/1 var(--display, "Courier Prime", monospace); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-.fs-hint { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; letter-spacing: .06em; color: var(--stage-ink, #6f665c); pointer-events: none; }
+.fs-hint { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; letter-spacing: .06em; color: var(--stage-ink, #6f665c); pointer-events: none; white-space: pre-line; line-height: 1.5; }
 .stage-hint { margin: 0; text-align: center; }
+
+/* l'aide disparaît quand l'aperçu est zoomé (elle serait illisible sur la photo) */
+.fs-hint { transition: opacity .2s; }
+.stage.is-zoomed .fs-hint { opacity: 0; }
+
+/* ---------- parcours par étape (téléphone) ---------- */
+.wiz-nav, .wiz-bar { display: none; }
+body.is-wizard { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+body.is-wizard .top { flex: none; padding: 10px 16px 6px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+body.is-wizard .brand img { height: 28px; }
+body.is-wizard .app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
+body.is-wizard .intro { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.is-wizard .foot { display: none; }
+body.is-wizard .layout { flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "stage" "nav" "panel" "bar"; }
+body.is-wizard .stage-col { display: contents; }
+body.is-wizard .stage-box { grid-area: stage; position: static; z-index: auto; display: flex; flex-direction: column; min-height: 0; padding: 0 0 6px; background: none; box-shadow: none; }
+body.is-wizard .stage { height: clamp(160px, 31vh, 360px); height: clamp(160px, 31dvh, 360px); }
+body.is-wizard .stage-hint { display: none; }
+
+body.is-wizard .wiz-nav { grid-area: nav; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.wiz-step { min-height: 44px; padding: 8px 0 6px; border: 0; border-top: 3px solid var(--line); background: transparent; cursor: pointer; font-size: 12px; letter-spacing: .02em; color: var(--muted); text-align: center; }
+.wiz-step.is-done { border-top-color: var(--line-strong); }
+.wiz-step[aria-current="step"] { border-top-color: var(--accent); color: var(--ink); font-weight: 700; }
+
+body.is-wizard .controls { grid-area: panel; align-self: stretch; height: 100%; margin: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 2px 12px; }
+body.is-wizard .controls > .step { display: none; border-top: 0; padding: 14px 0 8px; gap: 14px; }
+body.is-wizard .controls > .step.is-current { display: grid; }
+body.is-wizard .step h2 { font-size: 19px; }
+body.is-wizard .step h2:focus { outline: none; }
+
+body.is-wizard .wiz-bar { grid-area: bar; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
+.wiz-bar .btn { justify-self: stretch; width: 100%; padding: 0 12px; }
+
+/* à l'étape finale, le bouton principal est dans la barre du bas */
+body.is-wizard #sendBtn { display: none !important; }
+body.is-wizard:not(.wiz-collect) #exportBtn { display: none; }
+
+/* plein écran : l'aperçu prend tout l'écran, la navigation par étape disparaît */
+body.is-wizard .stage.is-fs { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; flex: none; }
+body.fs-lock .wiz-nav, body.fs-lock .wiz-bar { display: none; }
+
+/* téléphone en paysage : aperçu à gauche, étape à droite */
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 560px) {
+  body.is-wizard .top { padding-bottom: 2px; }
+  body.is-wizard .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "stage nav" "stage panel" "stage bar"; column-gap: 20px; row-gap: 0; }
+  body.is-wizard .stage-box { padding-bottom: 8px; }
+  body.is-wizard .stage { flex: 1 1 auto; height: auto; min-height: 0; }
+  body.is-wizard .stage.is-fs { flex: none; height: 100vh; height: 100dvh; }
+}

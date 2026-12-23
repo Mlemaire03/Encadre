@@ -32,6 +32,8 @@
       </div>
     </div>
 
+    <nav class="wiz-nav" id="wizNav" aria-label="Étapes de création" hidden></nav>
+
     <div class="controls" id="controls">
       <section class="step" aria-labelledby="s1">
         <h2 id="s1"><span class="num">01</span>Le cadre</h2>
@@ -102,6 +104,11 @@
         </div>
         <p class="status" id="dlStatus" aria-live="polite"></p>
       </section>
+    </div>
+
+    <div class="wiz-bar" id="wizBar" hidden>
+      <button type="button" class="btn" id="wizPrev">Précédent</button>
+      <button type="button" class="btn primary" id="wizNext">Suivant</button>
     </div>
   </div>
 </main>

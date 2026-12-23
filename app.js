@@ -262,6 +262,15 @@
 
   /* ---------- dessin de la scène (aperçu et export) ---------- */
   var hits = [], handles = [], raf = 0, selGeo = null;
+  /* Zoom de l'aperçu (plein écran seulement) : k = grossissement, px / py = décalage en pixels du canvas. */
+  var view = { k: 1, px: 0, py: 0 }, ZMAX = 5;
+  function baseScale(W0, H0, dpr, L) { return Math.max(1, Math.min((W0 - 116 * dpr) / L.fw, (H0 - 108 * dpr) / L.fh)); }
+  function clampView(W0, H0, S0, L, dpr) {
+    view.k = Math.max(1, Math.min(ZMAX, view.k));
+    if (view.k <= 1.0001) { view.k = 1; view.px = 0; view.py = 0; return; }
+    var mx = Math.max(0, (L.fw * S0 * view.k - W0) / 2 + 70 * dpr), my = Math.max(0, (L.fh * S0 * view.k - H0) / 2 + 70 * dpr);
+    view.px = Math.max(-mx, Math.min(mx, view.px)); view.py = Math.max(-my, Math.min(my, view.py));
+  }
   function requestRender() { if (!raf) raf = requestAnimationFrame(render); }
   function polyFill(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
   function rectPath(x, y, w, h) { var p = new Path2D(); p.rect(x, y, w, h); return p; }
@@ -273,7 +282,7 @@
 
   function drawScene(g, W0, H0, S, u, o) {
     var L = computeLayout(), w = L.fw, h = L.fh, dark = frameDark();
-    var FWp = w * S, FHp = h * S, fx = (W0 - FWp) / 2, fy = (H0 - FHp) / 2, fwp = L.fwid * S;
+    var FWp = w * S, FHp = h * S, fx = (W0 - FWp) / 2 + (o.panX || 0), fy = (H0 - FHp) / 2 + (o.panY || 0), fwp = L.fwid * S;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
 
@@ -451,8 +460,11 @@
     var W0 = Math.round(cssW * dpr), H0 = Math.round(cssH * dpr);
     if (cv.width !== W0 || cv.height !== H0) { cv.width = W0; cv.height = H0; }
     var L = computeLayout();
-    var S = Math.max(1, Math.min((W0 - 116 * dpr) / L.fw, (H0 - 108 * dpr) / L.fh));
-    drawScene(ctx, W0, H0, S, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true });
+    var S0 = baseScale(W0, H0, dpr, L);
+    if (!fsOn) { view.k = 1; view.px = 0; view.py = 0; }
+    clampView(W0, H0, S0, L, dpr);
+    stage.classList.toggle('is-zoomed', fsOn && view.k > 1.001);
+    drawScene(ctx, W0, H0, S0 * view.k, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true, panX: view.px, panY: view.py });
     updateRecap(L);
   }
 
@@ -933,6 +945,49 @@
 
   /* interaction sur le canvas */
   var drag = null;
+  /* ---------- zoom dans le plein écran : molette, pincement à deux doigts, double toucher, clavier ---------- */
+  var ptrs = {}, pinch = null, tween = 0, tapFs = null, lastTap = null;
+  function countPtrs() { return Object.keys(ptrs).length; }
+  function zoomAt(px, py, f) {
+    var k0 = view.k, k1 = clamp(k0 * f, 1, ZMAX); if (k1 === k0) return;
+    var r = k1 / k0, cx = cv.width / 2, cy = cv.height / 2;
+    view.px = (px - cx) - ((px - cx) - view.px) * r; view.py = (py - cy) - ((py - cy) - view.py) * r; view.k = k1;
+    requestRender();
+  }
+  function stopTween() { if (tween) { cancelAnimationFrame(tween); tween = 0; } }
+  function animateView(k1, px, py) {
+    stopTween();
+    var k0 = view.k, p0x = view.px, p0y = view.py, cx = cv.width / 2, cy = cv.height / 2, r = k1 / k0, t0 = performance.now();
+    var tx = k1 === 1 ? 0 : (px - cx) - ((px - cx) - p0x) * r, ty = k1 === 1 ? 0 : (py - cy) - ((py - cy) - p0y) * r;
+    var dur = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : 180;
+    function step(now) {
+      var t = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - t, 3);
+      view.k = k0 + (k1 - k0) * e; view.px = p0x + (tx - p0x) * e; view.py = p0y + (ty - p0y) * e;
+      requestRender(); tween = t < 1 ? requestAnimationFrame(step) : 0;
+    }
+    tween = requestAnimationFrame(step);
+  }
+  function twoPts() {
+    var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]];
+    return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  }
+  function startPinch() {
+    if (drag) { drag = null; state.measure = false; state.guides = null; cv.classList.remove('is-grabbing'); requestRender(); }
+    stopTween(); tapFs = null; lastTap = null; pinch = twoPts();
+  }
+  function movePinch() {
+    var n = twoPts();
+    zoomAt(pinch.mx, pinch.my, n.d / pinch.d);
+    view.px += n.mx - pinch.mx; view.py += n.my - pinch.my;
+    pinch = n; requestRender();
+  }
+  function ptrUp(e) { delete ptrs[e.pointerId]; if (pinch && countPtrs() < 2) pinch = null; }
+  cv.addEventListener('wheel', function (e) {
+    if (!fsOn) return;
+    e.preventDefault();
+    var p = pt(e), dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    stopTween(); zoomAt(p.x, p.y, Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.002)));
+  }, { passive: false });
   function pt(e) { var r = cv.getBoundingClientRect(), k = cv.width / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; }
   function hitTest(p) { for (var i = hits.length - 1; i >= 0; i--) { if (ctx.isPointInPath(hits[i].path, p.x, p.y)) return i; } return -1; }
   var CUR = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
@@ -943,6 +998,7 @@
   }
   cv.addEventListener('pointerdown', function (e) {
     var p = pt(e), hd = handleAt(p), i;
+    if (fsOn) { ptrs[e.pointerId] = p; if (pinch) return; if (countPtrs() >= 2) { startPinch(); return; } }
     if (hd) {
       var L0 = computeLayout(), o0 = L0.open[hd.i];
       drag = { resize: hd.id, i: hd.i, sx: p.x, sy: p.y, S: hits[hd.i].S, r0: { x: o0.x, y: o0.y, w: o0.w, h: o0.h }, mw: L0.mw, mh: L0.mh, ex: L0.edgeX, ey: L0.edgeY };
@@ -951,7 +1007,11 @@
       update(); return;
     }
     i = hitTest(p);
-    if (i < 0) { if (state.showHandles) { state.showHandles = false; requestRender(); } return; }
+    if (i < 0) {
+      if (state.showHandles) { state.showHandles = false; requestRender(); }
+      if (fsOn && view.k > 1.001) { drag = { pan: true, x: p.x, y: p.y }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ } cv.classList.add('is-grabbing'); }
+      return;
+    }
     if (state.mode === 'window') state.showHandles = true;
     state.selected = i; state.hover = true; state.measure = state.mode === 'window';
     var Ld = computeLayout(); drag = { i: i, x: p.x, y: p.y, rx: Ld.open[i].x, ry: Ld.open[i].y };
@@ -960,6 +1020,8 @@
   });
   cv.addEventListener('pointermove', function (e) {
     var p = pt(e);
+    if (fsOn && ptrs[e.pointerId]) { ptrs[e.pointerId] = p; if (pinch) { movePinch(); return; } }
+    if (drag && drag.pan) { view.px += p.x - drag.x; view.py += p.y - drag.y; drag.x = p.x; drag.y = p.y; requestRender(); return; }
     if (drag && drag.resize) {
       var d = drag, id = d.resize, dxc = (p.x - d.sx) / d.S, dyc = (p.y - d.sy) / d.S, r0 = d.r0;
       var nx = r0.x, ny = r0.y, nw = r0.w, nh = r0.h;
@@ -1006,16 +1068,39 @@
   function endDrag() { if (drag) { drag = null; state.measure = false; state.guides = null; cv.classList.remove('is-grabbing'); syncUI(); requestRender(); } }
   cv.addEventListener('pointerup', endDrag);
   cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('pointerup', ptrUp);
+  cv.addEventListener('pointercancel', ptrUp);
+  cv.addEventListener('pointerdown', function (e) { tapFs = (fsOn && countPtrs() === 1) ? { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId } : null; });
+  cv.addEventListener('pointerup', function (e) {
+    var d = tapFs; tapFs = null;
+    if (!fsOn || !d || d.id !== e.pointerId || pinch) return;
+    if (Math.abs(e.clientX - d.x) > 8 || Math.abs(e.clientY - d.y) > 8 || Date.now() - d.t > 400) { lastTap = null; return; }
+    var now = Date.now(), p = pt(e);
+    if (lastTap && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; animateView(view.k > 1.05 ? 1 : 2.5, p.x, p.y); }
+    else lastTap = { x: e.clientX, y: e.clientY, t: now };
+  });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { stage.addEventListener(n, function (e) { if (fsOn) e.preventDefault(); }); });  /* Safari : pas de zoom de page, le zoom se fait dans l'aperçu */
   cv.addEventListener('pointerenter', function () { state.hover = true; requestRender(); });
   cv.addEventListener('pointerleave', function () { state.hover = false; endDrag(); requestRender(); });
 
   /* ---------- aperçu en plein écran (mobile) ----------
      L'aperçu lui-même passe en plein écran : on peut y déplacer les ouvertures, la position est conservée à la fermeture. */
   var fsOn = false, fsPrev = null, fsBtn = null, fsHint = null;
-  function fsKey(e) { if (e.key === 'Escape') closeFs(); }
+  function fsKey(e) {
+    if (e.key === 'Escape') { closeFs(); return; }
+    var cx = cv.width / 2, cy = cv.height / 2, st = 40 * (cv.width / Math.max(1, stage.clientWidth));
+    if (e.key === '+' || e.key === '=') { stopTween(); zoomAt(cx, cy, 1.3); e.preventDefault(); }
+    else if (e.key === '-' || e.key === '_') { stopTween(); zoomAt(cx, cy, 1 / 1.3); e.preventDefault(); }
+    else if (e.key === '0') { animateView(1, cx, cy); e.preventDefault(); }
+    else if (view.k > 1 && /^Arrow/.test(e.key)) {
+      view.px += e.key === 'ArrowLeft' ? st : e.key === 'ArrowRight' ? -st : 0; view.py += e.key === 'ArrowUp' ? st : e.key === 'ArrowDown' ? -st : 0;
+      requestRender(); e.preventDefault();
+    }
+  }
+  function resetView() { stopTween(); ptrs = {}; pinch = null; tapFs = null; lastTap = null; view.k = 1; view.px = 0; view.py = 0; }
   function closeFs() {
     if (!fsOn) return;
-    fsOn = false; endDrag();
+    fsOn = false; endDrag(); resetView();
     stage.classList.remove('is-fs'); document.body.classList.remove('fs-lock');
     if (fsBtn) { fsBtn.remove(); fsBtn = null; }
     if (fsHint) { fsHint.remove(); fsHint = null; }
@@ -1025,11 +1110,11 @@
   }
   function openFs() {
     if (fsOn) return;
-    fsOn = true; fsPrev = document.activeElement;
+    fsOn = true; fsPrev = document.activeElement; resetView();
     stage.classList.add('is-fs'); document.body.classList.add('fs-lock');
     fsBtn = document.createElement('button'); fsBtn.type = 'button'; fsBtn.className = 'fs-close'; fsBtn.textContent = 'Fermer ✕'; fsBtn.setAttribute('aria-label', 'Fermer le plein écran');
     fsBtn.addEventListener('click', closeFs);
-    fsHint = document.createElement('p'); fsHint.className = 'fs-hint'; fsHint.textContent = 'Glisser une photo pour la déplacer';
+    fsHint = document.createElement('p'); fsHint.className = 'fs-hint'; fsHint.textContent = 'Glisser une photo pour la déplacer\n' + ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 'Pincer ou double toucher pour zoomer' : 'Molette ou double clic pour zoomer');
     stage.appendChild(fsBtn); stage.appendChild(fsHint);
     document.addEventListener('keydown', fsKey);
     fsBtn.focus(); requestRender();
@@ -1065,6 +1150,55 @@
     c0.use('downloads').then(function (d) { state.dl = d || null; if (!state.dl) setStatus('Le téléchargement n’est pas disponible dans cette vue.'); }, function () { state.dl = null; });
   }
 
+  /* ---------- parcours par étape (téléphone) ----------
+     En dessous de 900 px de large : l'aperçu reste en haut, une seule étape est affichée dessous, avec Précédent / Suivant.
+     Ce sont les mêmes sections que sur ordinateur ; seules des classes changent, rien n'est dupliqué. */
+  var WIZ_LABELS = ['Cadre', 'Format', 'Photos', 'Tissu', 'Résumé'];
+  var wiz = { on: false, i: 0, steps: [], tabs: [] };
+  function wizPrimary() { return !$('#sendBtn').hidden ? 'Envoyer ma création' : 'Télécharger l’aperçu'; }
+  function wizShow(i, byUser) {
+    var last = wiz.steps.length - 1;
+    wiz.i = Math.max(0, Math.min(last, i));
+    wiz.steps.forEach(function (s, k) { s.classList.toggle('is-current', k === wiz.i); });
+    wiz.tabs.forEach(function (b, k) {
+      if (k === wiz.i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      b.classList.toggle('is-done', k < wiz.i);
+    });
+    $('#wizPrev').disabled = wiz.i === 0;
+    $('#wizNext').textContent = wiz.i === last ? wizPrimary() : 'Suivant';
+    var panel = $('#controls'); panel.scrollTop = 0;
+    if (byUser) { var h2 = wiz.steps[wiz.i].querySelector('h2'); if (h2) { h2.setAttribute('tabindex', '-1'); try { h2.focus({ preventScroll: true }); } catch (e) { /* facultatif */ } } }
+  }
+  function wizSync() {
+    var on = isNarrow();
+    if (on === wiz.on) return;
+    wiz.on = on;
+    document.body.classList.toggle('is-wizard', on);
+    $('#wizNav').hidden = !on; $('#wizBar').hidden = !on;
+    if (on) wizShow(wiz.i, false);
+    requestRender();
+  }
+  function wizInit() {
+    wiz.steps = Array.prototype.slice.call(document.querySelectorAll('#controls > .step'));
+    var nav = $('#wizNav');
+    wiz.steps.forEach(function (s, k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wiz-step'; b.textContent = WIZ_LABELS[k] || String(k + 1);
+      b.setAttribute('aria-label', 'Étape ' + (k + 1) + ' sur ' + wiz.steps.length + ' : ' + (WIZ_LABELS[k] || ''));
+      b.addEventListener('click', function () { wizShow(k, true); });
+      nav.appendChild(b); wiz.tabs.push(b);
+    });
+    document.body.classList.toggle('wiz-collect', !$('#sendBtn').hidden);
+    $('#wizPrev').addEventListener('click', function () { wizShow(wiz.i - 1, true); });
+    $('#wizNext').addEventListener('click', function () {
+      if (wiz.i < wiz.steps.length - 1) { wizShow(wiz.i + 1, true); return; }
+      (!$('#sendBtn').hidden ? $('#sendBtn') : $('#exportBtn')).click();
+    });
+    var mq = window.matchMedia && window.matchMedia('(max-width: 899px)');
+    if (mq) { if (mq.addEventListener) mq.addEventListener('change', wizSync); else if (mq.addListener) mq.addListener(wizSync); }
+    window.addEventListener('resize', wizSync);
+    wizSync();
+  }
+
   /* ---------- démarrage ---------- */
   function snapshot() {
     return { W: state.W, H: state.H, fw: state.fw, count: state.count, ow: state.ow, oh: state.oh, gap: state.gap, autoOpen: state.autoOpen, mat: state.mat, matChosen: state.matChosen, frameId: state.frameId };
@@ -1082,7 +1216,7 @@
     PHOTOS.forEach(function (p) { $('#photoSizes').appendChild(mkChip(p.label, 'data-photo', p.a + 'x' + p.b)); });
     [['v', 'Verticale'], ['h', 'Horizontale']].forEach(function (o) { $('#orient').appendChild(mkChip(o[1], 'data-orient', o[0])); });
     SIZES.forEach(function (d) { $('#sizes').appendChild(mkChip(d[0] + ' × ' + d[1] + ' cm', 'data-size', d[0] + 'x' + d[1])); });
-    buildFrames(); buildSlotTabs(); update();
+    buildFrames(); buildSlotTabs(); update(); wizInit();
     if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapshot);
     window.EncadreCatalogue.load(CFG).then(setCatalogue, function () { setCatalogue({ tissus: [], cadres: [], source: 'none' }); });
   }
