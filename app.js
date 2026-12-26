@@ -263,7 +263,8 @@
   /* ---------- dessin de la scène (aperçu et export) ---------- */
   var hits = [], handles = [], raf = 0, selGeo = null;
   /* Zoom de l'aperçu (plein écran seulement) : k = grossissement, px / py = décalage en pixels du canvas. */
-  var view = { k: 1, px: 0, py: 0 }, ZMAX = 5;
+  var view = { k: 1, px: 0, py: 0 }, ZMAX = 5, cueDone = false;
+  function wizCue() { return typeof wiz !== 'undefined' && wiz.on && !fsOn && !cueDone && !!wiz.steps[wiz.i] && wiz.steps[wiz.i].classList.contains('place'); }
   function baseScale(W0, H0, dpr, L) { return Math.max(1, Math.min((W0 - 116 * dpr) / L.fw, (H0 - 108 * dpr) / L.fh)); }
   function clampView(W0, H0, S0, L, dpr) {
     view.k = Math.max(1, Math.min(ZMAX, view.k));
@@ -368,6 +369,20 @@
 
       if (o.ui) {
         if (i === state.selected) selGeo = { x: x, y: y, w: ow, h: oh, op: op };
+        if (o.cue) {
+          g.save(); g.setLineDash([6 * u, 4 * u]); g.lineWidth = 1.8 * u; g.strokeStyle = o.accent;
+          g.strokeRect(x - bev - 3 * u, y - bev - 3 * u, ow + 2 * bev + 6 * u, oh + 2 * bev + 6 * u); g.setLineDash([]);
+          var ccx = x + ow / 2, ccy = y + oh / 2, cr2 = Math.max(9 * u, Math.min(17 * u, ow / 2.6, oh / 2.6)), aa = cr2 * 0.64, hh = cr2 * 0.26;
+          g.fillStyle = 'rgba(255,255,255,0.94)'; g.beginPath(); g.arc(ccx, ccy, cr2, 0, 6.2832); g.fill(); g.lineWidth = 1.6 * u; g.stroke();
+          g.beginPath();
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+            var ex = ccx + d[0] * aa, ey = ccy + d[1] * aa;
+            g.moveTo(ccx, ccy); g.lineTo(ex, ey);
+            g.moveTo(ex, ey); g.lineTo(ex - d[0] * hh + d[1] * hh, ey - d[1] * hh + d[0] * hh);
+            g.moveTo(ex, ey); g.lineTo(ex - d[0] * hh - d[1] * hh, ey - d[1] * hh - d[0] * hh);
+          });
+          g.lineWidth = 1.8 * u; g.lineCap = 'round'; g.stroke(); g.restore();
+        }
         hits.push({ path: inner, S: S, mx: pr.mx, my: pr.my, rx0: op.rx0, rx1: op.rx1, ry0: op.ry0, ry1: op.ry1 });
         if (i === state.selected && showH) {
           var hs = 5 * u, xs = [x, x + ow / 2, x + ow], ys = [y, y + oh / 2, y + oh], ids = [['nw', 'n', 'ne'], ['w', null, 'e'], ['sw', 's', 'se']];
@@ -464,7 +479,8 @@
     if (!fsOn) { view.k = 1; view.px = 0; view.py = 0; }
     clampView(W0, H0, S0, L, dpr);
     stage.classList.toggle('is-zoomed', fsOn && view.k > 1.001);
-    drawScene(ctx, W0, H0, S0 * view.k, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true, panX: view.px, panY: view.py });
+    drawScene(ctx, W0, H0, S0 * view.k, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true, panX: view.px, panY: view.py, cue: wizCue() });
+    var pcue = $('#placeCue'); if (pcue) pcue.hidden = !wizCue();
     updateRecap(L);
   }
 
@@ -765,6 +781,7 @@
     pressed($('#orient'), 'data-orient', num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v');
     $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = n !== state.count && !countFits(n); });
 
+    $('#placeMulti').hidden = state.count < 2;
     var cInfo = $('#countInfo'), cRel = !(photoKey() === '3.7x5' || !$('#counts').querySelector('button:disabled'));
     cInfo.hidden = !cRel; if (!cRel) infoSet(cInfo, false);
     $('#countNote').textContent = 'Choisir un format plus petit pour ajouter ' + (countFits(2) ? 'davantage de' : 'plusieurs') + ' photos.';
@@ -1023,6 +1040,7 @@
       if (fsOn && view.k > 1.001) { drag = { pan: true, x: p.x, y: p.y }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ } cv.classList.add('is-grabbing'); }
       return;
     }
+    cueDone = true;
     if (state.mode === 'window') state.showHandles = true;
     state.selected = i; state.hover = true; state.measure = state.mode === 'window';
     var Ld = computeLayout(); drag = { i: i, x: p.x, y: p.y, rx: Ld.open[i].x, ry: Ld.open[i].y };
@@ -1163,9 +1181,19 @@
   /* ---------- parcours par étape (téléphone) ----------
      En dessous de 900 px de large : l'aperçu reste en haut, une seule étape est affichée dessous, avec Précédent / Suivant.
      Ce sont les mêmes sections que sur ordinateur ; seules des classes changent, rien n'est dupliqué. */
-  var WIZ_LABELS = ['Cadre', 'Format', 'Photos', 'Tissu', 'Résumé'];
+  var WIZ_LABELS = ['Cadre', 'Format', 'Photos', 'Placer', 'Tissu', 'Résumé'];
   var wiz = { on: false, i: 0, steps: [], tabs: [] };
-  function wizPrimary() { return !$('#sendBtn').hidden ? 'Envoyer ma création' : 'Télécharger l’aperçu'; }
+  /* indicateur « suite » : visible tant qu'il reste du contenu à faire défiler dans l'étape */
+  function moreSync() {
+    var m = $('#wizMore'); if (!m) return;
+    var c = $('#controls');
+    if (!wiz.on || fsOn || !wiz.steps[wiz.i]) { m.hidden = true; return; }
+    var kids = wiz.steps[wiz.i].children, last = null;
+    for (var j = kids.length - 1; j >= 0; j--) { var e = kids[j]; if (e.classList.contains('wiz-continue') || e.hidden || e.offsetHeight === 0) continue; last = e; break; }
+    var show = !!last && last.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom - 6;
+    if (show) $('#wizMoreTxt').textContent = wiz.steps[wiz.i].getAttribute('data-more') || 'Voir la suite';
+    m.hidden = !show;
+  }
   function wizShow(i, byUser) {
     var last = wiz.steps.length - 1;
     wiz.i = Math.max(0, Math.min(last, i));
@@ -1174,9 +1202,8 @@
       if (k === wiz.i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
       b.classList.toggle('is-done', k < wiz.i);
     });
-    $('#wizPrev').disabled = wiz.i === 0;
-    $('#wizNext').textContent = wiz.i === last ? wizPrimary() : 'Suivant';
     var panel = $('#controls'); panel.scrollTop = 0;
+    moreSync(); requestRender();
     if (byUser) { var h2 = wiz.steps[wiz.i].querySelector('h2'); if (h2) { h2.setAttribute('tabindex', '-1'); try { h2.focus({ preventScroll: true }); } catch (e) { /* facultatif */ } } }
   }
   function wizSync() {
@@ -1184,9 +1211,9 @@
     if (on === wiz.on) return;
     wiz.on = on;
     document.body.classList.toggle('is-wizard', on);
-    $('#wizNav').hidden = !on; $('#wizBar').hidden = !on;
+    $('#wizNav').hidden = !on;
     if (on) wizShow(wiz.i, false);
-    requestRender();
+    moreSync(); requestRender();
   }
   function wizInit() {
     wiz.steps = Array.prototype.slice.call(document.querySelectorAll('#controls > .step'));
@@ -1196,16 +1223,24 @@
       b.setAttribute('aria-label', 'Étape ' + (k + 1) + ' sur ' + wiz.steps.length + ' : ' + (WIZ_LABELS[k] || ''));
       b.addEventListener('click', function () { wizShow(k, true); });
       nav.appendChild(b); wiz.tabs.push(b);
+      if (k < wiz.steps.length - 1) {
+        var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-continue';
+        nx.textContent = 'Étape suivante : ' + (WIZ_LABELS[k + 1] || '') + ' →';
+        nx.addEventListener('click', function () { wizShow(k + 1, true); });
+        s.appendChild(nx);
+      }
     });
-    document.body.classList.toggle('wiz-collect', !$('#sendBtn').hidden);
-    $('#wizPrev').addEventListener('click', function () { wizShow(wiz.i - 1, true); });
-    $('#wizNext').addEventListener('click', function () {
-      if (wiz.i < wiz.steps.length - 1) { wizShow(wiz.i + 1, true); return; }
-      (!$('#sendBtn').hidden ? $('#sendBtn') : $('#exportBtn')).click();
+    var ctl = $('#controls');
+    ctl.addEventListener('scroll', moreSync, { passive: true });
+    $('#wizMoreBtn').addEventListener('click', function () {
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      ctl.scrollBy({ top: Math.max(120, ctl.clientHeight * 0.7), behavior: reduce ? 'auto' : 'smooth' });
     });
+    if (window.ResizeObserver) { var ro = new ResizeObserver(moreSync); ro.observe(ctl); wiz.steps.forEach(function (s) { ro.observe(s); }); }
+    $('#placeFs').addEventListener('click', openFs);
     var mq = window.matchMedia && window.matchMedia('(max-width: 899px)');
     if (mq) { if (mq.addEventListener) mq.addEventListener('change', wizSync); else if (mq.addListener) mq.addListener(wizSync); }
-    window.addEventListener('resize', wizSync);
+    window.addEventListener('resize', function () { wizSync(); moreSync(); });
     wizSync();
   }
 

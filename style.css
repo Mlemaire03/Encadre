@@ -201,46 +201,44 @@ body.fs-lock { overflow: hidden; }
 .stage.is-zoomed .fs-hint { opacity: 0; }
 
 /* ---------- parcours par étape (téléphone) ---------- */
-.wiz-nav, .wiz-bar { display: none; }
+:root { --m: 16px; }  /* marge latérale unique, identique sur toutes les étapes */
+.wiz-nav { display: none; }
 body.is-wizard { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-body.is-wizard .top { flex: none; padding: 10px 16px 6px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+body.is-wizard .top { flex: none; padding: 10px var(--m) 6px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
 body.is-wizard .brand img { height: 28px; }
-body.is-wizard .app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
+body.is-wizard .app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; margin: 0; padding: 0 var(--m); }
 body.is-wizard .intro { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 body.is-wizard .foot { display: none; }
-body.is-wizard .layout { flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "stage" "nav" "panel" "bar"; }
+body.is-wizard .layout { flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "stage" "nav" "panel"; }
 body.is-wizard .stage-col { display: contents; }
 body.is-wizard .stage-box { grid-area: stage; position: static; z-index: auto; display: flex; flex-direction: column; min-height: 0; padding: 0 0 6px; background: none; box-shadow: none; }
-body.is-wizard .stage { height: clamp(220px, 47vh, 480px); height: clamp(220px, 47dvh, 480px); }
-@media (max-width: 899px) and (max-height: 720px) { body.is-wizard .stage { height: clamp(200px, 42vh, 480px); height: clamp(200px, 42dvh, 480px); } }
+body.is-wizard .stage { height: clamp(240px, calc(47vh + 56px), 540px); height: clamp(240px, calc(47dvh + 56px), 540px); }
+@media (max-width: 899px) and (max-height: 720px) { body.is-wizard .stage { height: clamp(220px, calc(42vh + 56px), 540px); height: clamp(220px, calc(42dvh + 56px), 540px); } }
 body.is-wizard .stage-hint { display: none; }
 
-body.is-wizard .wiz-nav { grid-area: nav; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.wiz-step { min-height: 40px; padding: 8px 0 6px; border: 0; border-top: 3px solid var(--line); background: transparent; cursor: pointer; font-size: 12px; letter-spacing: .02em; color: var(--muted); text-align: center; }
+body.is-wizard .wiz-nav { grid-area: nav; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.wiz-step { min-height: 40px; padding: 8px 0 6px; letter-spacing: 0; white-space: nowrap; overflow: hidden; border: 0; border-top: 3px solid var(--line); background: transparent; cursor: pointer; font-size: 12px; color: var(--muted); text-align: center; }
 .wiz-step.is-done { border-top-color: var(--line-strong); }
 .wiz-step[aria-current="step"] { border-top-color: var(--accent); color: var(--ink); font-weight: 700; }
 
-body.is-wizard .controls { grid-area: panel; align-self: stretch; height: 100%; margin: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 2px 12px; }
+body.is-wizard .controls { grid-area: panel; align-self: stretch; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px calc(14px + env(safe-area-inset-bottom, 0px)); }
 body.is-wizard .controls > .step { display: none; border-top: 0; padding: 14px 0 8px; gap: 14px; }
 body.is-wizard .controls > .step.is-current { display: grid; }
 body.is-wizard .step h2 { font-size: 19px; }
 body.is-wizard .step h2:focus { outline: none; }
 
-body.is-wizard .wiz-bar { grid-area: bar; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
-.wiz-bar .btn { justify-self: stretch; width: 100%; padding: 0 12px; }
-
-/* à l'étape finale, le bouton principal est dans la barre du bas */
-body.is-wizard #sendBtn { display: none !important; }
-body.is-wizard:not(.wiz-collect) #exportBtn { display: none; }
+/* étape finale : les boutons d'envoi / d'aperçu sont dans le panneau, pleine largeur */
+body.is-wizard .recap .actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+body.is-wizard .recap .actions .btn { width: 100%; justify-self: stretch; }
 
 /* plein écran : l'aperçu prend tout l'écran, la navigation par étape disparaît */
 body.is-wizard .stage.is-fs { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; flex: none; }
-body.fs-lock .wiz-nav, body.fs-lock .wiz-bar { display: none; }
+body.fs-lock .wiz-nav { display: none; }
 
 /* téléphone en paysage : aperçu à gauche, étape à droite */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 560px) {
-  body.is-wizard .top { padding-bottom: 2px; }
-  body.is-wizard .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "stage nav" "stage panel" "stage bar"; column-gap: 20px; row-gap: 0; }
+  body.is-wizard .top { padding-bottom: 2px; justify-content: flex-start; }
+  body.is-wizard .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage nav" "stage panel"; column-gap: 20px; row-gap: 0; }
   body.is-wizard .stage-box { padding-bottom: 8px; }
   body.is-wizard .stage { flex: 1 1 auto; height: auto; min-height: 0; }
   body.is-wizard .stage.is-fs { flex: none; height: 100vh; height: 100dvh; }
@@ -259,3 +257,28 @@ body.fs-lock .wiz-nav, body.fs-lock .wiz-bar { display: none; }
 .photo-panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; padding: 12px 14px; }
 .photo-panel .name { font-size: 13px; }
 .photo-panel .btn { min-height: 42px; padding: 0 16px; }
+
+/* ---------- étape « placement » ---------- */
+.place-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--line-strong); background: var(--paper); }
+.place-ico { color: var(--accent); flex: none; }
+.place-title { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
+.place-text { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.place-text:last-child { margin-bottom: 0; }
+.place-fs { display: none; }
+body.is-wizard .controls .chip { padding: 0 12px; }
+body.is-wizard .place-fs { display: block; width: 100%; justify-self: stretch; }
+.place-cue { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; padding: 7px 12px; border: 1px solid var(--accent); background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2; animation: cuePulse 1.8s ease-in-out infinite; }
+.place-cue[hidden] { display: none; }
+.stage.is-fs .place-cue { display: none; }
+@keyframes cuePulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* ---------- « suite » : fondu + pastille quand il reste du contenu ---------- */
+.wiz-more { display: none; }
+.wiz-continue { display: none; }
+body.is-wizard .wiz-continue { display: block; width: 100%; justify-self: stretch; margin-top: 6px; }
+body.is-wizard .wiz-more { grid-area: panel; align-self: end; z-index: 3; display: flex; justify-content: center; margin: 0 -4px; padding: 34px 0 10px; background: linear-gradient(to bottom, rgba(250, 247, 240, 0), rgba(250, 247, 240, 0.96) 62%); pointer-events: none; }
+body.is-wizard .wiz-more[hidden] { display: none; }
+.wiz-more button { pointer-events: auto; min-height: 38px; padding: 0 16px; border: 1px solid var(--ink); background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 700; letter-spacing: .04em; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+.wiz-arrow { display: inline-block; animation: nudge 1.4s ease-in-out infinite; }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+body.fs-lock .wiz-more { display: none; }

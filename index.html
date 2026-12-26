@@ -27,7 +27,7 @@
   <div class="layout">
     <div class="stage-col">
       <div class="stage-box">
-        <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'encadrement"></canvas><button type="button" class="fs-open" id="fsOpen" aria-label="Afficher l'aperçu en plein écran">Plein écran ⤢</button></div>
+        <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'encadrement"></canvas><button type="button" class="fs-open" id="fsOpen" aria-label="Afficher l'aperçu en plein écran">Plein écran ⤢</button><p class="place-cue" id="placeCue" hidden>Glisser les photos pour les placer</p></div>
       </div>
     </div>
 
@@ -48,7 +48,7 @@
         </div>
       </section>
 
-      <section class="step" aria-labelledby="s2">
+      <section class="step" aria-labelledby="s2" data-more="Nombre de photos">
         <h2 id="s2"><span class="num">02</span>Le format</h2>
         <div class="field">
           <div class="lab-row"><span class="lab">Dimension photo</span><button type="button" class="info" id="photoInfo" aria-controls="photoNote" aria-expanded="false" aria-label="Plus d’informations : dimension photo">i</button></div>
@@ -61,7 +61,6 @@
           <div class="chips" id="counts"></div>
         </div>
         <p class="note" id="fitNote" hidden></p>
-        <p class="hint">Utiliser l’aperçu pour déplacer votre photo dans le cadre.</p>
       </section>
 
       <section class="step" aria-labelledby="s3">
@@ -81,8 +80,21 @@
         <input class="sr" type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-label="Choisir une photo">
       </section>
 
-      <section class="step" aria-labelledby="s4">
-        <h2 id="s4"><span class="num">04</span>Le tissu</h2>
+      <section class="step place" aria-labelledby="s3b">
+        <h2 id="s3b"><span class="num">04</span>Le placement</h2>
+        <div class="place-card">
+          <svg class="place-ico" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M24 10v28M10 24h28M24 10l-4 4M24 10l4 4M24 38l-4-4M24 38l4-4M10 24l4-4M10 24l4 4M38 24l-4-4M38 24l-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>
+            <p class="place-title">Placer les photos librement</p>
+            <p class="place-text">Faire glisser une photo dans l’aperçu pour la positionner librement dans le cadre. Un aimant aide à l’aligner.</p>
+            <p class="place-text" id="placeMulti" hidden>Chaque photo se déplace séparément : l’écart entre les photos se règle à la main.</p>
+          </div>
+        </div>
+        <button type="button" class="btn place-fs" id="placeFs">Placer en plein écran</button>
+      </section>
+
+      <section class="step" aria-labelledby="s4" data-more="Voir tous les tissus">
+        <h2 id="s4"><span class="num">05</span>Le tissu</h2>
         <div class="field" id="collField" hidden>
           <div class="chips" id="collections" role="group" aria-label="Filtrer par collection"></div>
         </div>
@@ -103,10 +115,7 @@
       </section>
     </div>
 
-    <div class="wiz-bar" id="wizBar" hidden>
-      <button type="button" class="btn" id="wizPrev">Précédent</button>
-      <button type="button" class="btn primary" id="wizNext">Suivant</button>
-    </div>
+    <div class="wiz-more" id="wizMore" hidden><button type="button" id="wizMoreBtn"><span id="wizMoreTxt">Voir la suite</span> <span class="wiz-arrow" aria-hidden="true">↓</span></button></div>
   </div>
 </main>
 
