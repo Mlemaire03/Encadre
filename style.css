@@ -1,6 +1,6 @@
 /* Encadré. — style épuré et chaleureux.
    Palette : écru, greige, noir chaud ; terracotta réservée aux touches (point du nom, focus, poignées).
-   Typographie : Courier Prime partout (fichiers à la racine), comme le logo. */
+   Typographie : Courier Prime partout (fichiers dans assets/fonts), comme le logo. */
 @font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap; src: url("courier-prime-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 700; font-display: swap; src: url("courier-prime-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Courier Prime"; font-style: italic; font-weight: 400; font-display: swap; src: url("courier-prime-latin-400-italic.woff2") format("woff2"); }
@@ -275,7 +275,7 @@ body.is-wizard .place-fs { display: block; width: 100%; justify-self: stretch; }
 /* ---------- « suite » : fondu + pastille quand il reste du contenu ---------- */
 .wiz-more { display: none; }
 .wiz-continue { display: none; }
-body.is-wizard .wiz-continue { display: block; width: 100%; justify-self: stretch; margin-top: 6px; }
+
 body.is-wizard .wiz-more { grid-area: panel; align-self: end; z-index: 3; display: flex; justify-content: center; margin: 0 -4px; padding: 34px 0 10px; background: linear-gradient(to bottom, rgba(250, 247, 240, 0), rgba(250, 247, 240, 0.96) 62%); pointer-events: none; }
 body.is-wizard .wiz-more[hidden] { display: none; }
 .wiz-more button { pointer-events: auto; min-height: 38px; padding: 0 16px; border: 1px solid var(--ink); background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 700; letter-spacing: .04em; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
@@ -293,3 +293,55 @@ body.fs-lock .wiz-more { display: none; }
   body.is-wizard .controls { margin: 0 -6px; padding: 0 6px 18px; }
   body.is-wizard .wiz-more { margin: 0 -6px; }
 }
+
+/* ---------- boutons Précédent / Étape suivante (fin de chaque étape) ---------- */
+.wiz-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 10px; margin-top: 6px; }
+.wiz-actions.one { grid-template-columns: minmax(0, 1fr); }
+.wiz-actions .btn { width: 100%; justify-self: stretch; padding: 0 10px; }
+.btn.ghost { background: transparent; border: 1px solid var(--ink); color: var(--ink); }
+.btn.ghost:hover { background: rgba(0, 0, 0, 0.05); }
+
+/* ---------- légende permanente de l'aperçu ---------- */
+.place-cue { bottom: 8px; padding: 4px 10px; border: 1px solid transparent; background: rgba(250, 247, 240, 0.78); color: var(--muted); animation: none; }
+.place-cue.is-emph { border-color: var(--accent); background: rgba(255, 255, 255, 0.94); color: var(--ink); animation: cuePulse 1.8s ease-in-out infinite; }
+
+/* ---------- page d'introduction ---------- */
+.welcome[hidden], body:not(.is-welcome) .welcome { display: none; }
+body.is-wizard.is-welcome { display: block; height: auto; min-height: 100vh; overflow: auto; }
+body.is-welcome .app { display: none; }
+body.is-welcome .top { width: 100%; max-width: 1100px; margin: 0 auto; box-sizing: border-box; padding: 16px var(--m) 0; justify-content: flex-start; }
+.welcome { max-width: 1100px; margin: 0 auto; padding: 14px var(--m) 40px; display: grid; gap: 20px; }
+.w-visual { display: grid; justify-items: center; background: var(--stage); }
+#wCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 40dvh; object-fit: contain; }
+.welcome h1 { margin: 0 0 10px; font-size: clamp(26px, 7vw, 38px); line-height: 1.15; }
+.w-lead { margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.w-price { margin: 0 0 14px; font-size: 15px; color: var(--muted); }
+.w-price strong { font-size: 24px; font-weight: 700; color: var(--ink); margin-left: 4px; }
+.w-cta { width: 100%; justify-self: stretch; }
+.w-trust { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+.w-trust li { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.w-trust svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-height: 700px) and (max-width: 899px) { #wCanvas { max-height: 32dvh; } .w-lead { margin-bottom: 12px; } .w-price { margin-bottom: 10px; } .w-trust { margin-top: 12px; } }
+@media (min-width: 900px) {
+  .welcome { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 56px; align-items: center; min-height: calc(100dvh - 90px); padding-top: 20px; padding-bottom: 32px; }
+  #wCanvas { max-height: calc(100dvh - 150px); }
+  .welcome h1 { font-size: clamp(32px, 3.4vw, 44px); margin-bottom: 14px; }
+  .w-lead { font-size: 15px; line-height: 1.7; margin-bottom: 22px; }
+  .w-price strong { font-size: 28px; }
+  .w-cta { max-width: 360px; }
+}
+
+/* ---------- retours à l'accueil, flèche du CTA, icônes de réassurance ---------- */
+.back-home { display: none; }
+body.is-wizard:not(.is-welcome) .back-home { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; position: absolute; left: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); }
+body.is-wizard:not(.is-welcome) .back-home:hover { text-decoration: underline; }
+body.is-wizard .top { position: relative; }
+@media (max-width: 899px) { body.is-wizard:not(.is-welcome) .top { width: 100%; box-sizing: border-box; margin: 0; justify-content: center; } }
+@media (min-width: 900px) {
+  body.is-wizard:not(.is-welcome) .back-home { position: static; transform: none; margin-left: auto; }
+}
+.w-cta { display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
+.w-cta .arr { display: inline-block; font-size: 1.25em; line-height: 1; transition: transform .2s ease; }
+.w-cta:hover .arr, .w-cta:focus-visible .arr { transform: translateX(5px); }
+@media (prefers-reduced-motion: reduce) { .w-cta .arr { transition: none; } }
+.w-trust svg { width: 40px; height: 26px; flex: none; fill: var(--ink); stroke: none; }

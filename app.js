@@ -9,7 +9,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var stage = $('#stage'), cv = $('#cv'), ctx = cv.getContext('2d');
 
-  var COUNTS = [1, 2, 3, 4, 6];
+  var COUNTS = [1, 2, 4];   /* 4 photos maximum ; pas d'option à 3 photos */
   var ARR = { 1: [[1, 1]], 2: [[2, 1], [1, 2]], 3: [[3, 1], [1, 3]], 4: [[2, 2], [4, 1], [1, 4]], 6: [[3, 2], [2, 3], [6, 1], [1, 6]] };
   var MIN_MARGIN = 0.3;   /* marge minimale entre une ouverture et le bord visible du cadre (cm) */
   var FIT_MARGIN = 1;     /* marge laissée à l'ajustement automatique des ouvertures (cm) */
@@ -475,12 +475,13 @@
     var W0 = Math.round(cssW * dpr), H0 = Math.round(cssH * dpr);
     if (cv.width !== W0 || cv.height !== H0) { cv.width = W0; cv.height = H0; }
     var L = computeLayout();
-    var S0 = baseScale(W0, H0, dpr, L);
+    var capH = fsOn ? 0 : Math.round(30 * dpr);  /* place réservée à la légende sous l'aperçu */
+    var S0 = baseScale(W0, H0 - capH, dpr, L);
     if (!fsOn) { view.k = 1; view.px = 0; view.py = 0; }
     clampView(W0, H0, S0, L, dpr);
     stage.classList.toggle('is-zoomed', fsOn && view.k > 1.001);
-    drawScene(ctx, W0, H0, S0 * view.k, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true, panX: view.px, panY: view.py, cue: wizCue() });
-    var pcue = $('#placeCue'); if (pcue) pcue.hidden = !wizCue();
+    drawScene(ctx, W0, H0, S0 * view.k, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true, panX: view.px, panY: view.py - capH / 2, cue: wizCue() });
+    var pcue = $('#placeCue'); if (pcue) { pcue.hidden = fsOn; pcue.classList.toggle('is-emph', wizCue()); }
     updateRecap(L);
   }
 
@@ -819,7 +820,7 @@
     while (n > 1 && !countFits(n)) n = COUNTS[COUNTS.indexOf(n) - 1];
     if (n !== state.count) { state.count = n; state.selected = Math.min(state.selected, n - 1); state.off = []; buildSlotTabs(); }
   }
-  function update() { syncUI(); requestRender(); }
+  function update() { syncUI(); requestRender(); welcomeDraw(); }
 
   /* ---------- catalogue ---------- */
   function setCatalogue(cat) {
@@ -1189,7 +1190,7 @@
     var c = $('#controls');
     if (!wiz.on || fsOn || !wiz.steps[wiz.i]) { m.hidden = true; return; }
     var kids = wiz.steps[wiz.i].children, last = null;
-    for (var j = kids.length - 1; j >= 0; j--) { var e = kids[j]; if (e.classList.contains('wiz-continue') || e.hidden || e.offsetHeight === 0) continue; last = e; break; }
+    for (var j = kids.length - 1; j >= 0; j--) { var e = kids[j]; if (e.classList.contains('wiz-actions') || e.hidden || e.offsetHeight === 0) continue; last = e; break; }
     var show = !!last && last.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom - 6;
     if (show) $('#wizMoreTxt').textContent = wiz.steps[wiz.i].getAttribute('data-more') || 'Voir la suite';
     m.hidden = !show;
@@ -1215,6 +1216,39 @@
     if (on) wizShow(wiz.i, false);
     moreSync(); requestRender();
   }
+  /* ---------- page d'introduction : affichée à l'arrivée, le configurateur s'ouvre sur #creer ---------- */
+  /* Visuel de la page d'introduction : même rendu que le configurateur (réglages en cours), sans cotes. */
+  function welcomeDraw() {
+    var cv = document.getElementById('wCanvas');
+    if (!cv || !document.body.classList.contains('is-welcome')) return;
+    try {
+      var src = renderCanvas(1000, false);
+      cv.width = src.width; cv.height = src.height;
+      cv.getContext('2d').drawImage(src, 0, 0);
+      cv.style.aspectRatio = src.width + ' / ' + src.height;
+      var px = cv.getContext('2d').getImageData(3, Math.round(cv.height / 2), 1, 1).data;
+      cv.parentNode.style.background = 'rgb(' + px[0] + ',' + px[1] + ',' + px[2] + ')';
+    } catch (e) { /* le visuel est facultatif */ }
+  }
+  function welcomeSet(on) {
+    document.body.classList.toggle('is-welcome', on);
+    $('#welcome').hidden = !on;
+    if (on) { window.scrollTo(0, 0); welcomeDraw(); } else { $('#controls').scrollTop = 0; requestRender(); moreSync(); }
+  }
+  function goHome() {
+    try { history.pushState(null, '', location.pathname + location.search); } catch (err) { /* facultatif */ }
+    welcomeSet(true);
+  }
+  function welcomeInit() {
+    var inApp = function () { return location.hash === '#creer'; };
+    $('#startBtn').addEventListener('click', function () { try { history.pushState(null, '', '#creer'); } catch (e) { /* facultatif */ } welcomeSet(false); });
+    var brand = document.querySelector('.brand');
+    if (brand) brand.addEventListener('click', function (e) { e.preventDefault(); goHome(); });
+    var hb = $('#homeBtn'); if (hb) hb.addEventListener('click', goHome);
+    window.addEventListener('popstate', function () { welcomeSet(!inApp()); });
+    window.addEventListener('hashchange', function () { welcomeSet(!inApp()); });
+    welcomeSet(!inApp());
+  }
   function wizInit() {
     wiz.steps = Array.prototype.slice.call(document.querySelectorAll('#controls > .step'));
     var nav = $('#wizNav');
@@ -1223,12 +1257,20 @@
       b.setAttribute('aria-label', 'Étape ' + (k + 1) + ' sur ' + wiz.steps.length + ' : ' + (WIZ_LABELS[k] || ''));
       b.addEventListener('click', function () { wizShow(k, true); });
       nav.appendChild(b); wiz.tabs.push(b);
-      if (k < wiz.steps.length - 1) {
-        var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-continue';
-        nx.textContent = 'Étape suivante : ' + (WIZ_LABELS[k + 1] || '') + ' →';
-        nx.addEventListener('click', function () { wizShow(k + 1, true); });
-        s.appendChild(nx);
+      var last = wiz.steps.length - 1, act = document.createElement('div');
+      act.className = 'wiz-actions' + (k === last ? ' one' : '');
+      if (k === 0) {
+        var hm = document.createElement('button'); hm.type = 'button'; hm.className = 'btn ghost wiz-prev wiz-home';
+        hm.textContent = '← Accueil'; hm.addEventListener('click', goHome); act.appendChild(hm);
+      } else {
+        var pv = document.createElement('button'); pv.type = 'button'; pv.className = 'btn ghost wiz-prev';
+        pv.textContent = '← Précédent'; pv.addEventListener('click', function () { wizShow(k - 1, true); }); act.appendChild(pv);
       }
+      if (k < last) {
+        var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-next';
+        nx.textContent = 'Suivant : ' + (WIZ_LABELS[k + 1] || '') + ' →'; nx.addEventListener('click', function () { wizShow(k + 1, true); }); act.appendChild(nx);
+      }
+      s.appendChild(act);
     });
     var ctl = $('#controls');
     ctl.addEventListener('scroll', moreSync, { passive: true });
@@ -1261,7 +1303,7 @@
     PHOTOS.forEach(function (p) { $('#photoSizes').appendChild(mkChip(p.label, 'data-photo', p.a + 'x' + p.b)); });
     [['v', 'Verticale'], ['h', 'Horizontale']].forEach(function (o) { $('#orient').appendChild(mkChip(o[1], 'data-orient', o[0])); });
     SIZES.forEach(function (d) { $('#sizes').appendChild(mkChip(d[0] + ' × ' + d[1] + ' cm', 'data-size', d[0] + 'x' + d[1])); });
-    buildFrames(); buildSlotTabs(); update(); wizInit();
+    buildFrames(); buildSlotTabs(); update(); wizInit(); welcomeInit();
     if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapshot);
     window.EncadreCatalogue.load(CFG).then(setCatalogue, function () { setCatalogue({ tissus: [], cadres: [], source: 'none' }); });
   }
