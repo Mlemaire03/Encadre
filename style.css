@@ -188,7 +188,7 @@ dialog::backdrop { background: rgba(42, 37, 33, .45); }
 
 /* ---------- aperçu en plein écran ---------- */
 .fs-open { display: none; position: absolute; right: 10px; top: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--ink); background: rgba(250, 247, 240, .92); color: var(--ink); font: 700 12px/1 var(--display, "Courier Prime", monospace); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-@media (max-width: 899px) { .fs-open { display: inline-flex; align-items: center; gap: 6px; } }
+.fs-open { display: inline-flex; align-items: center; gap: 6px; }
 .stage.is-fs { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100vh; height: 100dvh; }
 body.fs-lock { overflow: hidden; }
 .is-fs .fs-open { display: none; }
@@ -236,7 +236,7 @@ body.is-wizard .stage.is-fs { position: fixed; inset: 0; width: 100vw; height: 1
 body.fs-lock .wiz-nav { display: none; }
 
 /* téléphone en paysage : aperçu à gauche, étape à droite */
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 560px) {
+@media (min-width: 900px), (max-width: 899px) and (orientation: landscape) and (max-height: 560px) {
   body.is-wizard .top { padding-bottom: 2px; justify-content: flex-start; }
   body.is-wizard .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage nav" "stage panel"; column-gap: 20px; row-gap: 0; }
   body.is-wizard .stage-box { padding-bottom: 8px; }
@@ -282,3 +282,14 @@ body.is-wizard .wiz-more[hidden] { display: none; }
 .wiz-arrow { display: inline-block; animation: nudge 1.4s ease-in-out infinite; }
 @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 body.fs-lock .wiz-more { display: none; }
+
+/* ---------- ordinateur et tablette en paysage : même parcours, aperçu à gauche, étape à droite ---------- */
+@media (min-width: 900px) {
+  :root { --m: 24px; }
+  body.is-wizard .top { width: 100%; max-width: 1480px; margin: 0 auto; padding: 16px var(--m) 8px; justify-content: space-between; }
+  body.is-wizard .app { max-width: 1480px; margin: 0 auto; padding: 0 var(--m) 20px; }
+  body.is-wizard .layout { grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); column-gap: 40px; }
+  body.is-wizard .stage-box { padding-bottom: 0; }
+  body.is-wizard .controls { margin: 0 -6px; padding: 0 6px 18px; }
+  body.is-wizard .wiz-more { margin: 0 -6px; }
+}

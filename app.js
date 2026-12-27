@@ -1152,7 +1152,7 @@
   cv.addEventListener('pointerdown', function (e) { tapDown = fsOn ? null : { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; });
   cv.addEventListener('pointerup', function (e) {
     var d = tapDown; tapDown = null;
-    if (!d || fsOn || d.id !== e.pointerId || !isNarrow()) return;
+    if (!d || fsOn || d.id !== e.pointerId || !(isNarrow() || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches))) return;
     if (Math.abs(e.clientX - d.x) < 8 && Math.abs(e.clientY - d.y) < 8 && Date.now() - d.t < 450) openFs();
   });
   cv.addEventListener('pointercancel', function () { tapDown = null; });
@@ -1207,7 +1207,7 @@
     if (byUser) { var h2 = wiz.steps[wiz.i].querySelector('h2'); if (h2) { h2.setAttribute('tabindex', '-1'); try { h2.focus({ preventScroll: true }); } catch (e) { /* facultatif */ } } }
   }
   function wizSync() {
-    var on = isNarrow();
+    var on = true;  /* le parcours par étape s'applique à toutes les largeurs */
     if (on === wiz.on) return;
     wiz.on = on;
     document.body.classList.toggle('is-wizard', on);
