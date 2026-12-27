@@ -1182,7 +1182,8 @@
   /* ---------- parcours par étape (téléphone) ----------
      En dessous de 900 px de large : l'aperçu reste en haut, une seule étape est affichée dessous, avec Précédent / Suivant.
      Ce sont les mêmes sections que sur ordinateur ; seules des classes changent, rien n'est dupliqué. */
-  var WIZ_LABELS = ['Cadre', 'Format', 'Photos', 'Placer', 'Tissu', 'Résumé'];
+  var WIZ_LABELS = ['Cadre', 'Photos', 'Position', 'Tissu', 'Résumé'];
+  var WIZ_ICONS = ['cadre', 'photos', 'position', 'tissu', 'resume'];
   var wiz = { on: false, i: 0, steps: [], tabs: [] };
   /* indicateur « suite » : visible tant qu'il reste du contenu à faire défiler dans l'étape */
   function moreSync() {
@@ -1253,7 +1254,7 @@
     wiz.steps = Array.prototype.slice.call(document.querySelectorAll('#controls > .step'));
     var nav = $('#wizNav');
     wiz.steps.forEach(function (s, k) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'wiz-step'; b.textContent = WIZ_LABELS[k] || String(k + 1);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wiz-step'; b.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-' + (WIZ_ICONS[k] || 'cadre') + '"/></svg><span>' + (WIZ_LABELS[k] || String(k + 1)) + '</span>';
       b.setAttribute('aria-label', 'Étape ' + (k + 1) + ' sur ' + wiz.steps.length + ' : ' + (WIZ_LABELS[k] || ''));
       b.addEventListener('click', function () { wizShow(k, true); });
       nav.appendChild(b); wiz.tabs.push(b);

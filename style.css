@@ -1,6 +1,6 @@
 /* Encadré. — style épuré et chaleureux.
    Palette : écru, greige, noir chaud ; terracotta réservée aux touches (point du nom, focus, poignées).
-   Typographie : Courier Prime partout (fichiers dans assets/fonts), comme le logo. */
+   Typographie : Courier Prime partout (fichiers à la racine), comme le logo. */
 @font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap; src: url("courier-prime-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 700; font-display: swap; src: url("courier-prime-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Courier Prime"; font-style: italic; font-weight: 400; font-display: swap; src: url("courier-prime-latin-400-italic.woff2") format("woff2"); }
@@ -345,3 +345,17 @@ body.is-wizard .top { position: relative; }
 .w-cta:hover .arr, .w-cta:focus-visible .arr { transform: translateX(5px); }
 @media (prefers-reduced-motion: reduce) { .w-cta .arr { transition: none; } }
 .w-trust svg { width: 40px; height: 26px; flex: none; fill: var(--ink); stroke: none; }
+
+/* ---------- icônes des étapes ---------- */
+.place-card { grid-template-columns: minmax(0, 1fr); }
+.ico { width: 22px; height: 22px; flex: none; fill: currentColor; }
+.step h2 .ico { align-self: center; color: var(--ink); }
+body.is-wizard .step h2 { gap: 10px; }
+body.is-wizard .step h2 .ico { width: 20px; height: 20px; }
+body.is-wizard .wiz-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.wiz-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.wiz-step .ico { width: 16px; height: 16px; opacity: .8; }
+.wiz-step[aria-current="step"] .ico { opacity: 1; }
+.wiz-step span { line-height: 1.1; }
+@media (max-width: 340px) { .wiz-step { font-size: 11px; } .wiz-step .ico { width: 15px; height: 15px; } }
+@media (min-width: 900px) { body.is-wizard .step h2 .ico { width: 24px; height: 24px; } .wiz-step .ico { width: 18px; height: 18px; } }
