@@ -24,7 +24,7 @@
     frames: DEFAULT_FRAMES, frameId: 'noir', finish: 'noir', fcolor: '',
     fw: 1.5, W: 26, H: 26, mw: 26, mh: 26,
     count: 1, ow: 10, oh: 7.5, gap: 2, autoOpen: false,
-    mat: 'white', matChosen: false, coll: 'all', fabrics: [], source: '',
+    mat: 'white', matChosen: false, ok: { frame: false, size: false, photo: false, count: false, orient: false }, coll: 'all', fabrics: [], source: '',
     selected: 0, slots: [], off: [], mode: 'window', showHandles: false, hover: false, measure: false, guides: null, dl: null
   };
 
@@ -770,16 +770,17 @@
   }
   function syncUI() {
     var L = computeLayout();
-    pressed($('#frames'), 'data-frame', state.frameId);
-    pressed($('#counts'), 'data-count', state.count);
-    pressed($('#swatches'), 'data-mat', state.mat);
+    gateSync();
+    pressed($('#frames'), 'data-frame', state.ok.frame ? state.frameId : null);
+    pressed($('#counts'), 'data-count', state.ok.count ? state.count : null);
+    pressed($('#swatches'), 'data-mat', state.matChosen ? state.mat : null);
     pressed($('#collections'), 'data-coll', state.coll);
     pressed($('#slotTabs'), 'data-slot', state.selected);
-    pressed($('#sizes'), 'data-size', sizeKey());
+    pressed($('#sizes'), 'data-size', state.ok.size ? sizeKey() : null);
     $('#swapFrame').hidden = Math.abs(num(state.W, 21) - num(state.H, 30)) < 0.01;
     $('#profNote').textContent = 'Bord du cadre = ' + fmt(num(state.fw, 1.5)) + ' cm';
-    pressed($('#photoSizes'), 'data-photo', photoKey());
-    pressed($('#orient'), 'data-orient', num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v');
+    pressed($('#photoSizes'), 'data-photo', state.ok.photo ? photoKey() : null);
+    pressed($('#orient'), 'data-orient', state.ok.orient ? (num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v') : null);
     $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = n !== state.count && !countFits(n); });
 
     $('#placeMulti').hidden = state.count < 2;
@@ -888,12 +889,12 @@
   function frameChanged() { state.mw = state.W; state.mh = state.H; state.off = []; fixCount(); update(); }
 
   onClick('#frames', function (b) {
-    var id = b.getAttribute('data-frame');
+    var id = b.getAttribute('data-frame'); state.ok.frame = true;
     if (state.frames.some(function (fr) { return fr.id === id && fr.inStock === false; })) return;
     state.frames.forEach(function (fr) { if (fr.id === id) { state.frameId = id; state.finish = fr.finish; state.fcolor = fr.color; state.fw = fr.profile; } });
     openDefaults(); update();
   });
-  onClick('#counts', function (b) { state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
+  onClick('#counts', function (b) { state.ok.count = true; state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
   onClick('#slotTabs', function (b) { state.selected = Number(b.getAttribute('data-slot')); update(); });
   onClick('#swatches', function (b) { chooseFabric(b.getAttribute('data-mat')); });
   onClick('#collections', function (b) { state.coll = b.getAttribute('data-coll'); buildFabrics(); update(); });
@@ -905,7 +906,8 @@
   }
   onClick('#sizes', function (b) {
     var p = b.getAttribute('data-size').split('x'), w = Number(p[0]), h = Number(p[1]);
-    if (sizeKey() === w + 'x' + h) return;
+    state.ok.size = true;
+    if (sizeKey() === w + 'x' + h) { update(); return; }
     var landscape = state.W > state.H;
     if (landscape && w !== h) { var t = w; w = h; h = t; }
     state.W = w; state.H = h;
@@ -914,7 +916,8 @@
   });
   onClick('#photoSizes', function (b) {
     var p = b.getAttribute('data-photo').split('x'), lo = Number(p[0]), hi = Number(p[1]);
-    if (photoKey() === lo + 'x' + hi) return;
+    state.ok.photo = true;
+    if (photoKey() === lo + 'x' + hi) { update(); return; }
     var landscape = num(state.ow, 10) > num(state.oh, 15);
     state.ow = landscape ? hi : lo; state.oh = landscape ? lo : hi;
     state.autoOpen = false; state.off = [];
@@ -931,7 +934,8 @@
   });
   onClick('#orient', function (b) {
     var wantH = b.getAttribute('data-orient') === 'h', a = num(state.ow, 10), c = num(state.oh, 15), lo = Math.min(a, c), hi = Math.max(a, c);
-    if ((a > c) === wantH) return;
+    state.ok.orient = true;
+    if ((a > c) === wantH) { update(); return; }
     state.ow = wantH ? hi : lo; state.oh = wantH ? lo : hi;
     state.autoOpen = false; state.off = [];
     state.slots.forEach(function (sl) { if (sl) { sl.ox = 0; sl.oy = 0; } });
@@ -1186,18 +1190,38 @@
   var WIZ_ICONS = ['cadre', 'photos', 'position', 'tissu', 'resume'];
   var wiz = { on: false, i: 0, steps: [], tabs: [] };
   /* indicateur « suite » : visible tant qu'il reste du contenu à faire défiler dans l'étape */
-  function moreSync() {
-    var m = $('#wizMore'); if (!m) return;
-    var c = $('#controls');
-    if (!wiz.on || fsOn || !wiz.steps[wiz.i]) { m.hidden = true; return; }
-    var kids = wiz.steps[wiz.i].children, last = null;
-    for (var j = kids.length - 1; j >= 0; j--) { var e = kids[j]; if (e.classList.contains('wiz-actions') || e.hidden || e.offsetHeight === 0) continue; last = e; break; }
-    var show = !!last && last.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom - 6;
-    if (show) $('#wizMoreTxt').textContent = wiz.steps[wiz.i].getAttribute('data-more') || 'Voir la suite';
-    m.hidden = !show;
+  /* L'indicateur « Voir la suite » est remplacé par la barre de défilement toujours visible (CSS). */
+  function moreSync() { }
+  /* Chaque étape doit être validée (choix cliqués) pour activer « Suivant ». */
+  function stepMissing(k) {
+    var m = [];
+    if (k === 0) { if (state.frames.length > 1 && !state.ok.frame) m.push('choisir la finition'); if (!state.ok.size) m.push('choisir la dimension du cadre'); }
+    if (k === 1) {
+      if (!state.ok.photo) m.push('choisir la dimension photo');
+      if (!state.ok.count) m.push('choisir le nombre de photos');
+      if (!ADMIN) {  /* en mode ?admin, l'import n'est pas exigé (tests) */
+        var done = 0, n;
+        for (n = 0; n < state.count; n++) if (state.slots[n] && !state.slots[n].sample) done++;
+        if (done < state.count) m.push(state.count === 1 ? 'importer la photo' : 'importer toutes les photos (' + done + ' sur ' + state.count + ')');
+      }
+      if (!state.ok.orient) m.push('choisir l’orientation');
+    }
+    if (k === 3) { if (!state.matChosen) m.push('choisir un tissu (ou « Sans tissu »)'); }
+    return m;
+  }
+  function gateSync() {
+    if (!wiz.steps.length) return;
+    wiz.steps.forEach(function (s, k) {
+      var nx = s.querySelector('.wiz-next'), hint = s.querySelector('.wiz-hint'); if (!nx || !hint) return;
+      var m = stepMissing(k);
+      nx.disabled = m.length > 0;
+      hint.hidden = m.length === 0;
+      hint.textContent = m.length ? 'Pour continuer : ' + m.join(', ') + '.' : '';
+    });
   }
   function wizShow(i, byUser) {
     var last = wiz.steps.length - 1;
+    if (byUser && i > wiz.i) { for (var g = wiz.i; g < Math.min(i, last + 1); g++) if (stepMissing(g).length) return; }
     wiz.i = Math.max(0, Math.min(last, i));
     wiz.steps.forEach(function (s, k) { s.classList.toggle('is-current', k === wiz.i); });
     wiz.tabs.forEach(function (b, k) {
@@ -1254,11 +1278,10 @@
     wiz.steps = Array.prototype.slice.call(document.querySelectorAll('#controls > .step'));
     var nav = $('#wizNav');
     wiz.steps.forEach(function (s, k) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'wiz-step'; b.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-' + (WIZ_ICONS[k] || 'cadre') + '"/></svg><span>' + (WIZ_LABELS[k] || String(k + 1)) + '</span>';
-      b.setAttribute('aria-label', 'Étape ' + (k + 1) + ' sur ' + wiz.steps.length + ' : ' + (WIZ_LABELS[k] || ''));
-      b.addEventListener('click', function () { wizShow(k, true); });
+      var b = document.createElement('div'); b.className = 'wiz-step'; b.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-' + (WIZ_ICONS[k] || 'cadre') + '"/></svg><span>' + (WIZ_LABELS[k] || String(k + 1)) + '</span>';
+      /* Les onglets indiquent la progression : on change d'étape avec « Suivant » / « Précédent » uniquement. */
       nav.appendChild(b); wiz.tabs.push(b);
-      var last = wiz.steps.length - 1, act = document.createElement('div');
+      var last = wiz.steps.length - 1, act = document.createElement('div'), nxBtn = null;
       act.className = 'wiz-actions' + (k === last ? ' one' : '');
       if (k === 0) {
         var hm = document.createElement('button'); hm.type = 'button'; hm.className = 'btn ghost wiz-prev wiz-home';
@@ -1268,17 +1291,15 @@
         pv.textContent = '← Précédent'; pv.addEventListener('click', function () { wizShow(k - 1, true); }); act.appendChild(pv);
       }
       if (k < last) {
-        var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-next';
+        var nx = nxBtn = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-next';
         nx.textContent = 'Suivant : ' + (WIZ_LABELS[k + 1] || '') + ' →'; nx.addEventListener('click', function () { wizShow(k + 1, true); }); act.appendChild(nx);
       }
+      if (k < last) { var hint = document.createElement('p'); hint.className = 'wiz-hint'; hint.id = 'wizHint' + k; hint.hidden = true; hint.setAttribute('role', 'status'); s.appendChild(hint); nxBtn.setAttribute('aria-describedby', hint.id); }
       s.appendChild(act);
     });
+    gateSync();
     var ctl = $('#controls');
     ctl.addEventListener('scroll', moreSync, { passive: true });
-    $('#wizMoreBtn').addEventListener('click', function () {
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      ctl.scrollBy({ top: Math.max(120, ctl.clientHeight * 0.7), behavior: reduce ? 'auto' : 'smooth' });
-    });
     if (window.ResizeObserver) { var ro = new ResizeObserver(moreSync); ro.observe(ctl); wiz.steps.forEach(function (s) { ro.observe(s); }); }
     $('#placeFs').addEventListener('click', openFs);
     var mq = window.matchMedia && window.matchMedia('(max-width: 899px)');
@@ -1289,11 +1310,12 @@
 
   /* ---------- démarrage ---------- */
   function snapshot() {
-    return { W: state.W, H: state.H, fw: state.fw, count: state.count, ow: state.ow, oh: state.oh, gap: state.gap, autoOpen: state.autoOpen, mat: state.mat, matChosen: state.matChosen, frameId: state.frameId };
+    return { W: state.W, H: state.H, fw: state.fw, count: state.count, ow: state.ow, oh: state.oh, gap: state.gap, autoOpen: state.autoOpen, mat: state.mat, matChosen: state.matChosen, frameId: state.frameId, ok: state.ok };
   }
   function start(saved) {
     if (saved && saved.W) {
       ['W', 'H', 'fw', 'count', 'ow', 'oh', 'gap', 'autoOpen', 'mat', 'matChosen', 'frameId'].forEach(function (k) { if (saved[k] !== undefined) state[k] = saved[k]; });
+      state.ok = saved.ok ? { frame: !!saved.ok.frame, size: !!saved.ok.size, photo: !!saved.ok.photo, count: !!saved.ok.count, orient: saved.ok.orient !== false && (saved.ok.orient || saved.ok.photo !== undefined) } : { frame: true, size: true, photo: true, count: true, orient: true };
       if (!SIZES.some(function (d) { var a = Math.min(state.W, state.H), b = Math.max(state.W, state.H); return d[0] === a && d[1] === b; })) { state.W = 26; state.H = 26; }
       state.mw = state.W; state.mh = state.H; state.autoOpen = false;
       if (!photoKey()) { state.ow = 10; state.oh = 7.5; }
