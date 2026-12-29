@@ -320,7 +320,7 @@
     if (fwp > 7 * u) {
       var fs = Math.min(0.75 * S, fwp * 0.52);
       g.save();
-      g.font = '400 ' + fs + 'px "Courier Prime", "Courier New", monospace';
+      g.font = '400 ' + fs + 'px "Manrope", system-ui, sans-serif';
       g.textAlign = 'right'; g.textBaseline = 'middle';
       g.fillStyle = dark ? 'rgba(214,208,198,0.88)' : 'rgba(46,28,14,0.74)';
       g.fillText('Encadré.', fx + FWp - fwp - 1.0 * S, fy + FHp - fwp / 2 + fs * 0.04);
@@ -395,7 +395,7 @@
           }); });
           if (state.hover) {
             var lab = fmt(op.w) + ' × ' + fmt(op.h) + ' cm';
-            g.font = '400 ' + (12 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.font = '400 ' + (12 * u) + 'px "Manrope", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
             var tw = g.measureText(lab).width + 14 * u, ly2 = y + oh / 2;
             g.fillStyle = o.accent; g.beginPath(); g.rect(x + ow / 2 - tw / 2, ly2 - 9 * u, tw, 18 * u); g.fill();
             g.fillStyle = '#fff'; g.fillText(lab, x + ow / 2, ly2 + 0.5 * u);
@@ -425,7 +425,7 @@
         { x1: scx, y1: my, x2: scx, y2: sg.y, v: sg.op.y, hz: false },
         { x1: scx, y1: sg.y + sg.h, x2: scx, y2: my + mh, v: L.mh - sg.op.y - sg.op.h, hz: false }
       ];
-      g.save(); g.lineCap = 'butt'; g.font = '400 ' + (12 * u) + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.save(); g.lineCap = 'butt'; g.font = '400 ' + (12 * u) + 'px "Manrope", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       segs.forEach(function (sgm) {
         var path = new Path2D();
         path.moveTo(sgm.x1, sgm.y1); path.lineTo(sgm.x2, sgm.y2);
@@ -455,7 +455,7 @@
     /* cotes du cadre */
     if (o.cotes) {
       var fs2 = 12 * u;
-      g.save(); g.strokeStyle = o.ink; g.fillStyle = o.ink; g.lineWidth = Math.max(1, u); g.font = '400 ' + fs2 + 'px "Courier Prime", "Courier New", monospace'; g.textAlign = 'center';
+      g.save(); g.strokeStyle = o.ink; g.fillStyle = o.ink; g.lineWidth = Math.max(1, u); g.font = '400 ' + fs2 + 'px "Manrope", system-ui, sans-serif'; g.textAlign = 'center';
       var ly = fy + FHp + 18 * u, tk = 4 * u;
       g.beginPath(); g.moveTo(fx, ly); g.lineTo(fx + FWp, ly); g.moveTo(fx, ly - tk); g.lineTo(fx, ly + tk); g.moveTo(fx + FWp, ly - tk); g.lineTo(fx + FWp, ly + tk); g.stroke();
       g.textBaseline = 'top'; g.fillText(fmt(w) + ' cm', fx + FWp / 2, ly + 6 * u);
@@ -1174,7 +1174,7 @@
 
   if (window.ResizeObserver) new ResizeObserver(requestRender).observe(stage); else window.addEventListener('resize', requestRender);
   if (document.fonts && document.fonts.load) {
-    Promise.all([document.fonts.load('400 16px "Courier Prime"', 'Encadré.'), document.fonts.load('700 12px "Courier Prime"', 'cm')]).then(requestRender, function () {});
+    Promise.all([document.fonts.load('500 16px "Manrope"', 'Encadré.'), document.fonts.load('400 12px "Manrope"', 'cm')]).then(requestRender, function () {});
   }
 
   /* ---------- téléchargement dans un artefact Claude ---------- */

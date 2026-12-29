@@ -1,9 +1,10 @@
 /* Encadré. — style épuré et chaleureux.
    Palette : écru, greige, noir chaud ; terracotta réservée aux touches (point du nom, focus, poignées).
-   Typographie : Courier Prime partout (fichiers à la racine), comme le logo. */
-@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap; src: url("courier-prime-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 700; font-display: swap; src: url("courier-prime-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Courier Prime"; font-style: italic; font-weight: 400; font-display: swap; src: url("courier-prime-latin-400-italic.woff2") format("woff2"); }
+   Typographie : Manrope (fichiers à la racine), logo en image. */
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400; font-display: swap; src: url("manrope-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 500; font-display: swap; src: url("manrope-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 600; font-display: swap; src: url("manrope-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 700; font-display: swap; src: url("manrope-latin-700-normal.woff2") format("woff2"); }
 :root {
   color-scheme: light;
   --bg: #faf7f0;
@@ -18,8 +19,8 @@
   --warn: #6d4a12;
   --stage: #ebe4d9;
   --stage-ink: #6f665c;
-  --display: "Courier Prime", "Courier New", Courier, monospace;
-  --body: "Courier Prime", "Courier New", Courier, monospace;
+  --display: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 12px; }
@@ -359,3 +360,20 @@ body.is-wizard .wiz-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .wiz-step span { line-height: 1.1; }
 @media (max-width: 340px) { .wiz-step { font-size: 11px; } .wiz-step .ico { width: 15px; height: 15px; } }
 @media (min-width: 900px) { body.is-wizard .step h2 .ico { width: 24px; height: 24px; } .wiz-step .ico { width: 18px; height: 18px; } }
+
+/* ---------- barre de défilement toujours visible dans le panneau des étapes ---------- */
+body.is-wizard .wiz-more { display: none !important; }
+body.is-wizard .controls { margin-right: -6px; padding-right: 0; scrollbar-gutter: stable; }
+body.is-wizard .controls::-webkit-scrollbar { width: 6px; }
+body.is-wizard .controls::-webkit-scrollbar-track { background: rgba(31, 26, 20, .09); border-radius: 3px; }
+body.is-wizard .controls::-webkit-scrollbar-thumb { background: #8c8377; border-radius: 3px; }
+@supports not (scrollbar-gutter: stable) { body.is-wizard .controls { overflow-y: scroll; } }
+@supports (-moz-appearance: none) { body.is-wizard .controls { scrollbar-width: thin; scrollbar-color: #8c8377 rgba(31, 26, 20, .09); } }
+
+/* ---------- onglets : simple indicateur de progression, non cliquables ---------- */
+.wiz-step { cursor: default; pointer-events: none; user-select: none; -webkit-user-select: none; font-family: inherit; }
+
+/* ---------- « Suivant » inactif tant que l'étape n'est pas validée ---------- */
+.wiz-actions .btn.wiz-next:disabled { opacity: 1; background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+.wiz-hint { margin: 2px 0 -4px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.wiz-hint[hidden] { display: none; }
