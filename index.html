@@ -94,8 +94,18 @@
         </div>
       </section>
 
+      <section class="step" aria-labelledby="s4" data-more="Voir tous les tissus">
+        <h2 id="s4"><span class="num">03</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tissu"/></svg>Le tissu</h2>
+        <div class="field" id="collField" hidden>
+          <div class="chips" id="collections" role="group" aria-label="Filtrer par collection"></div>
+        </div>
+        <div class="swatches" id="swatches" role="group" aria-label="Tissus disponibles"></div>
+        <p class="hint" id="fabHint"></p>
+        <p class="admin" id="catStatus" hidden></p>
+      </section>
+
       <section class="step place" aria-labelledby="s3b">
-        <h2 id="s3b"><span class="num">03</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-position"/></svg>Le positionnement</h2>
+        <h2 id="s3b"><span class="num">04</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-position"/></svg>Le positionnement</h2>
         <div class="place-card">
           
           <div>
@@ -105,16 +115,6 @@
           </div>
         </div>
         <button type="button" class="btn place-fs" id="placeFs">Placer en plein écran</button>
-      </section>
-
-      <section class="step" aria-labelledby="s4" data-more="Voir tous les tissus">
-        <h2 id="s4"><span class="num">04</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tissu"/></svg>Le tissu</h2>
-        <div class="field" id="collField" hidden>
-          <div class="chips" id="collections" role="group" aria-label="Filtrer par collection"></div>
-        </div>
-        <div class="swatches" id="swatches" role="group" aria-label="Tissus disponibles"></div>
-        <p class="hint" id="fabHint"></p>
-        <p class="admin" id="catStatus" hidden></p>
       </section>
 
       <section class="step recap" aria-labelledby="s5" aria-live="polite">
@@ -129,7 +129,6 @@
       </section>
     </div>
 
-    <div class="wiz-more" id="wizMore" hidden><button type="button" id="wizMoreBtn"><span id="wizMoreTxt">Voir la suite</span> <span class="wiz-arrow" aria-hidden="true">↓</span></button></div>
   </div>
 </main>
 

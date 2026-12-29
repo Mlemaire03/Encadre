@@ -1186,8 +1186,8 @@
   /* ---------- parcours par étape (téléphone) ----------
      En dessous de 900 px de large : l'aperçu reste en haut, une seule étape est affichée dessous, avec Précédent / Suivant.
      Ce sont les mêmes sections que sur ordinateur ; seules des classes changent, rien n'est dupliqué. */
-  var WIZ_LABELS = ['Cadre', 'Photos', 'Position', 'Tissu', 'Résumé'];
-  var WIZ_ICONS = ['cadre', 'photos', 'position', 'tissu', 'resume'];
+  var WIZ_LABELS = ['Cadre', 'Photos', 'Tissu', 'Position', 'Résumé'];
+  var WIZ_ICONS = ['cadre', 'photos', 'tissu', 'position', 'resume'];
   var wiz = { on: false, i: 0, steps: [], tabs: [] };
   /* indicateur « suite » : visible tant qu'il reste du contenu à faire défiler dans l'étape */
   /* L'indicateur « Voir la suite » est remplacé par la barre de défilement toujours visible (CSS). */
@@ -1206,7 +1206,7 @@
       }
       if (!state.ok.orient) m.push('choisir l’orientation');
     }
-    if (k === 3) { if (!state.matChosen) m.push('choisir un tissu (ou « Sans tissu »)'); }
+    if (k === 2) { if (!state.matChosen) m.push('choisir un tissu (ou « Sans tissu »)'); }
     return m;
   }
   function gateSync() {
