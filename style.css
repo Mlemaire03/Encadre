@@ -314,11 +314,13 @@ body.is-wizard.is-welcome { display: block; height: auto; min-height: 100vh; ove
 body.is-welcome .app { display: none; }
 body.is-welcome .top { width: 100%; max-width: 1100px; margin: 0 auto; box-sizing: border-box; padding: 16px var(--m) 0; justify-content: flex-start; }
 .welcome { max-width: 1100px; margin: 0 auto; padding: 14px var(--m) 40px; display: grid; gap: 20px; }
-.w-visual { background: var(--stage); }
-.w-carousel { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 44dvh; overflow: hidden; background: var(--stage); }
+.w-visual { display: grid; justify-items: center; background: var(--stage); }
+/* mobile : visuel vertical 3:4, visible en entier (images préparées à ce format) ; desktop : 5:6 */
+.w-carousel { position: relative; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; background: var(--stage); }
 .w-track { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; outline-offset: -3px; }
 .w-track::-webkit-scrollbar { display: none; }
 .w-slide { flex: 0 0 100%; width: 100%; height: 100%; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+.w-slide picture { display: block; width: 100%; height: 100%; }
 .w-slide img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; -webkit-user-drag: none; user-select: none; }
 .w-dots { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: flex; gap: 0; align-items: center; }
 .w-dot { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
@@ -334,10 +336,10 @@ body.is-welcome .top { width: 100%; max-width: 1100px; margin: 0 auto; box-sizin
 .w-trust { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
 .w-trust li { display: flex; align-items: center; gap: 12px; font-size: 14px; }
 .w-trust svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-height: 700px) and (max-width: 899px) { .w-carousel { max-height: 34dvh; } .w-lead { margin-bottom: 12px; } .w-price { margin-bottom: 10px; } .w-trust { margin-top: 12px; } }
+@media (max-height: 700px) and (max-width: 899px) { .w-lead { margin-bottom: 12px; } .w-price { margin-bottom: 10px; } .w-trust { margin-top: 12px; } }
 @media (min-width: 900px) {
   .welcome { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 56px; align-items: center; min-height: calc(100dvh - 90px); padding-top: 20px; padding-bottom: 32px; }
-  .w-carousel { aspect-ratio: 5 / 6; max-height: calc(100dvh - 150px); }
+  .w-carousel { aspect-ratio: 5 / 6; width: min(100%, calc((100dvh - 150px) * 5 / 6)); }
   .welcome h1 { font-size: clamp(32px, 3.4vw, 44px); margin-bottom: 14px; }
   .w-lead { font-size: 15px; line-height: 1.7; margin-bottom: 22px; }
   .w-price strong { font-size: 28px; }
