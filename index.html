@@ -21,7 +21,18 @@
 </header>
 
 <section class="welcome" id="welcome" aria-labelledby="wTitle">
-  <div class="w-visual"><canvas id="wCanvas" role="img" aria-label="Aperçu du produit : un cadre avec passe-partout en tissu et une photo"></canvas></div>
+  <div class="w-visual">
+    <div class="w-carousel" id="wCar" role="region" aria-roledescription="carrousel" aria-label="Exemples d’ambiances">
+      <div class="w-track" id="wTrack" tabindex="0">
+        <figure class="w-slide"><img src="ambiance-1.jpg" alt="Un cadre en jean brodé de petites fleurs, accroché dans un salon d’inspiration vintage" width="736" height="1307" fetchpriority="high" decoding="async" style="object-position:50% 12%"></figure>
+        <figure class="w-slide"><img src="ambiance-2.jpg" alt="Deux cadres personnalisés, l’un rayé gris et l’autre rouge, dans un salon avec étagères et buffet en bois" width="736" height="1104" decoding="async" style="object-position:50% 30%"></figure>
+      </div>
+      <div class="w-dots" role="group" aria-label="Choisir une ambiance">
+        <button type="button" class="w-dot is-on" aria-label="Ambiance 1 sur 2" aria-current="true"></button>
+        <button type="button" class="w-dot" aria-label="Ambiance 2 sur 2"></button>
+      </div>
+    </div>
+  </div>
   <div class="w-text">
     <h1 id="wTitle">Encadrement personnalisé</h1>
     <p class="w-lead">Un moment de vie mérite mieux qu'un écran. Avec Encadré., crée un cadre photo personnalisé : choisis ton cadre, place librement tes photos et habille le passe-partout du tissu que tu préfères. Naissance, voyage, mariage, souvenir de famille… chaque création est unique, à s'offrir ou à offrir. Compose ton Encadré. en quelques minutes.</p>
@@ -45,7 +56,7 @@
   <div class="layout">
     <div class="stage-col">
       <div class="stage-box">
-        <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'encadrement"></canvas><button type="button" class="fs-open" id="fsOpen" aria-label="Afficher l'aperçu en plein écran">Plein écran ⤢</button><p class="place-cue" id="placeCue">Glisser les photos pour les déplacer</p></div>
+        <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'encadrement"></canvas><button type="button" class="fs-open" id="fsOpen" aria-label="Afficher l'aperçu en plein écran">Plein écran ⤢</button></div>
       </div>
     </div>
 
@@ -83,10 +94,10 @@
         <p class="note" id="fitNote" hidden></p>
         <div class="field">
           <span class="lab">Positionnement</span>
-          <div class="place-card">
+          <div class="place-card" id="placeCard" role="button" tabindex="0" aria-label="Placer les photos en plein écran">
             <div>
               <div class="place-head"><svg class="ico place-ico" aria-hidden="true" focusable="false"><use href="#i-position"/></svg><p class="place-title">Placer les photos librement</p></div>
-              <p class="place-text">Faire glisser une photo dans l’aperçu pour la positionner librement dans le cadre. Un aimant aide à l’aligner.</p>
+              <p class="place-text">Ouvrir l’aperçu en plein écran, puis faire glisser une photo pour la positionner librement dans le cadre. Un aimant aide à l’aligner.</p>
               <p class="place-text" id="placeMulti" hidden>Chaque photo se déplace séparément : l’écart entre les photos se règle à la main.</p>
             </div>
           </div>
