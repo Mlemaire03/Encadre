@@ -372,16 +372,7 @@
         if (o.cue) {
           g.save(); g.setLineDash([6 * u, 4 * u]); g.lineWidth = 1.8 * u; g.strokeStyle = o.accent;
           g.strokeRect(x - bev - 3 * u, y - bev - 3 * u, ow + 2 * bev + 6 * u, oh + 2 * bev + 6 * u); g.setLineDash([]);
-          var ccx = x + ow / 2, ccy = y + oh / 2, cr2 = Math.max(9 * u, Math.min(17 * u, ow / 2.6, oh / 2.6)), aa = cr2 * 0.64, hh = cr2 * 0.26;
-          g.fillStyle = 'rgba(255,255,255,0.94)'; g.beginPath(); g.arc(ccx, ccy, cr2, 0, 6.2832); g.fill(); g.lineWidth = 1.6 * u; g.stroke();
-          g.beginPath();
-          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
-            var ex = ccx + d[0] * aa, ey = ccy + d[1] * aa;
-            g.moveTo(ccx, ccy); g.lineTo(ex, ey);
-            g.moveTo(ex, ey); g.lineTo(ex - d[0] * hh + d[1] * hh, ey - d[1] * hh + d[0] * hh);
-            g.moveTo(ex, ey); g.lineTo(ex - d[0] * hh - d[1] * hh, ey - d[1] * hh - d[0] * hh);
-          });
-          g.lineWidth = 1.8 * u; g.lineCap = 'round'; g.stroke(); g.restore();
+          g.restore();
         }
         hits.push({ path: inner, S: S, mx: pr.mx, my: pr.my, rx0: op.rx0, rx1: op.rx1, ry0: op.ry0, ry1: op.ry1 });
         if (i === state.selected && showH) {
@@ -644,6 +635,7 @@
   }
   function sendStatus(t, bad) { var e = $('#sendStatus'); e.textContent = t || ''; e.className = 'status' + (bad ? ' bad' : ''); }
   function openSend() {
+    if (allMissing().length) return;
     var n = importedPhotos().length;
     $('#sendSummary').textContent = 'Contenu de l’envoi : ' + (n ? n + ' photo' + (n > 1 ? 's importées' : ' importée') : 'aucune photo importée (photo d’exemple non envoyée)') + ', aperçu, récapitulatif et réglages.';
     showQuality('#sendQual', qualityMessage(computeLayout()));
@@ -655,6 +647,7 @@
   function closeSend() { var d = $('#sendDlg'); if (d.close) d.close(); else d.removeAttribute('open'); }
   function doSend(e) {
     e.preventDefault();
+    if (allMissing().length) { sendStatus('Des informations manquent : la création ne peut pas encore être envoyée.', true); return; }
     var prenom = $('#sendName').value.trim(), email = $('#sendMail').value.trim(), message = $('#sendMsg').value.trim();
     if (!prenom) { sendStatus('Le prénom est à renseigner.', true); $('#sendName').focus(); return; }
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { sendStatus('L’adresse e-mail ne semble pas valide.', true); $('#sendMail').focus(); return; }
@@ -698,10 +691,10 @@
   function updateRecap(L) {
     var dl = $('#recap'), rows = [], nImp = 0, k;
     for (k = 0; k < state.count; k++) if (state.slots[k] && !state.slots[k].sample) nImp++;
-    rows.push(['Cadre', frameName() + ', ' + fmt(L.fw) + ' × ' + fmt(L.fh) + ' cm, bord ' + fmt(L.fwid) + ' cm']);
-    rows.push(['Passe-partout', matLabel()]);
-    rows.push(['Format', fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm' + (state.count > 1 ? ' chacune' : '')]);
     rows.push(['Photos', nImp + ' importée' + (nImp > 1 ? 's' : '') + ' sur ' + state.count]);
+    rows.push(['Format', fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm' + (state.count > 1 ? ' chacune' : '')]);
+    rows.push(['Passe-partout', matLabel()]);
+    rows.push(['Cadre', frameName() + ', ' + fmt(L.fw) + ' × ' + fmt(L.fh) + ' cm, bord ' + fmt(L.fwid) + ' cm']);
     dl.textContent = '';
     rows.forEach(function (r) {
       var dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -781,18 +774,22 @@
     $('#profNote').textContent = 'Bord du cadre = ' + fmt(num(state.fw, 1.5)) + ' cm';
     pressed($('#photoSizes'), 'data-photo', state.ok.photo ? photoKey() : null);
     pressed($('#orient'), 'data-orient', state.ok.orient ? (num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v') : null);
-    $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = n !== state.count && !countFits(n); });
+    $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = !state.ok.photo || (n !== state.count && !fitsNow(n)); });
+    $('#sizes').querySelectorAll('button').forEach(function (b) { var p = b.getAttribute('data-size').split('x'); b.disabled = !fitsSize(state.count, [Number(p[0]), Number(p[1])]); });
+    var sn = $('#sizeNote'), anyOff = !!$('#sizes').querySelector('button:disabled');
+    sn.hidden = !anyOff; sn.textContent = anyOff ? 'Certaines dimensions ne sont pas proposées : les photos choisies (' + state.count + ' photo' + (state.count > 1 ? 's' : '') + ', ' + fmt(num(state.ow, 10)) + ' × ' + fmt(num(state.oh, 15)) + ' cm) n’y tiennent pas. Le nombre ou le format se modifie à l’étape Photos.' : '';
 
     $('#placeMulti').hidden = state.count < 2;
-    var cInfo = $('#countInfo'), cRel = !(photoKey() === '3.7x5' || !$('#counts').querySelector('button:disabled'));
-    cInfo.hidden = !cRel; if (!cRel) infoSet(cInfo, false);
-    $('#countNote').textContent = 'Choisir un format plus petit pour ajouter ' + (countFits(2) ? 'davantage de' : 'plusieurs') + ' photos.';
+    var cNote = $('#countNote'), cOff = !!$('#counts').querySelector('button:disabled');
+    cNote.hidden = !cOff;
+    cNote.textContent = !state.ok.photo ? 'Choisir d’abord le format de la photo.' : 'Choisir un format plus petit pour ajouter ' + (fitsNow(2) ? 'davantage de' : 'plusieurs') + ' photos.';
 
     var msgs = [];
     if (L.k < 0.999) msgs.push('Les photos sont trop grandes pour le passe-partout : elles sont réduites à ' + fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm. Réduire le nombre de photos permet de garder le format choisi.');
     var hx0 = (L.mw - L.iw) / 2, hy0 = (L.mh - L.ih) / 2;
     var hid = L.open.some(function (op) { return op.x < hx0 - 0.01 || op.y < hy0 - 0.01 || op.x + op.w > L.mw - hx0 + 0.01 || op.y + op.h > L.mh - hy0 + 0.01; });
     if (hid) msgs.push('Une photo passe en partie sous le cadre : la zone visible mesure ' + fmt(L.iw) + ' × ' + fmt(L.ih) + ' cm.');
+    if (state.adjMsg) msgs.unshift(state.adjMsg);
     var note = $('#fitNote'); note.hidden = msgs.length === 0; note.textContent = msgs.join(' ');
     showQuality('#qualNote', qualityMessage(L));
 
@@ -805,23 +802,39 @@
     PHOTOS.forEach(function (p) { if (Math.abs(p.a - lo) < 0.01 && Math.abs(p.b - hi) < 0.01) k = p.a + 'x' + p.b; });
     return k; }
   /* Facteur de réduction (1 = tient sans réduction) pour n ouvertures de rw × rh dans le cadre actuel */
-  function fitK(n, rw, rh) {
-    var fwid = clamp(num(state.fw, 1.5), 0.3, 10);
-    var FW = clamp(num(state.W, 21), 2 * fwid + 3, 200), FH = clamp(num(state.H, 30), 2 * fwid + 3, 200);
-    var iw = FW - 2 * fwid, ih = FH - 2 * fwid, MW = clamp(num(state.mw, FW), 3, 200), MH = clamp(num(state.mh, FH), 3, 200);
+  /* Profil retenu pour les calculs : tant que la finition n'est pas choisie, on prend le plus large (estimation prudente). */
+  function fwEff() {
+    if (state.ok.frame || state.frames.length < 2) return num(state.fw, 1.5);
+    var m = 0; state.frames.forEach(function (f) { if (f.inStock !== false) m = Math.max(m, num(f.profile, 1.5)); });
+    return m || num(state.fw, 1.5);
+  }
+  function fitK(n, rw, rh, Wo, Ho) {
+    var fwid = clamp(fwEff(), 0.3, 10), own = Wo !== undefined;
+    var FW = clamp(num(own ? Wo : state.W, 21), 2 * fwid + 3, 200), FH = clamp(num(own ? Ho : state.H, 30), 2 * fwid + 3, 200);
+    var iw = FW - 2 * fwid, ih = FH - 2 * fwid, MW = clamp(num(own ? FW : state.mw, FW), 3, 200), MH = clamp(num(own ? FH : state.mh, FH), 3, 200);
     var gap = clamp(num(state.gap, 2), 0, 50), insX = Math.max(0, (MW - iw) / 2), insY = Math.max(0, (MH - ih) / 2);
     var availW = Math.max(1, MW - 2 * (insX + FIT_MARGIN)), availH = Math.max(1, MH - 2 * (insY + FIT_MARGIN)), best = 0;
     ARR[n].forEach(function (a) { var c = a[0], r = a[1]; best = Math.max(best, Math.min(1, (availW - (c - 1) * gap) / (c * rw), (availH - (r - 1) * gap) / (r * rh))); });
     return best;
   }
   function countFits(n) { return fitK(n, num(state.ow, 10), num(state.oh, 15)) >= 0.999; }
+  /* Taille proposée d (petit côté, grand côté), dans le même sens que le cadre actuel. */
+  function sizeDims(d) { return (state.W > state.H && d[0] !== d[1]) ? [d[1], d[0]] : [d[0], d[1]]; }
+  function fitsSize(n, d) { var s = sizeDims(d); return fitK(n, num(state.ow, 10), num(state.oh, 15), s[0], s[1]) >= 0.999; }
+  function fitsAnySize(n) { return SIZES.some(function (d) { return fitsSize(n, d); }); }
+  /* La dimension du cadre se choisit après les photos : tant qu'elle n'est pas choisie, tout ce qui tient dans l'un des cadres est proposé. */
+  function fitsNow(n) { return state.ok.size ? countFits(n) : fitsAnySize(n); }
+  function syncFrame() {
+    if (state.ok.size || countFits(state.count)) return;
+    for (var i = 0; i < SIZES.length; i++) if (fitsSize(state.count, SIZES[i])) { var s = sizeDims(SIZES[i]); state.W = s[0]; state.H = s[1]; state.mw = state.W; state.mh = state.H; state.off = []; return; }
+  }
   /* Si le nombre de photos ne tient plus avec la dimension choisie, on retient le plus grand nombre qui tient. */
   function fixCount() {
     var n = state.count;
-    while (n > 1 && !countFits(n)) n = COUNTS[COUNTS.indexOf(n) - 1];
-    if (n !== state.count) { state.count = n; state.selected = Math.min(state.selected, n - 1); state.off = []; buildSlotTabs(); }
+    while (n > 1 && !fitsNow(n)) n = COUNTS[COUNTS.indexOf(n) - 1];
+    if (n !== state.count) { state.adjMsg = 'Le nombre de photos a été ramené à ' + n + ' pour tenir dans le cadre.'; state.count = n; state.selected = Math.min(state.selected, n - 1); state.off = []; buildSlotTabs(); }
   }
-  function update() { syncUI(); requestRender(); welcomeDraw(); }
+  function update() { syncFrame(); syncUI(); requestRender(); welcomeDraw(); }
 
   /* ---------- catalogue ---------- */
   function setCatalogue(cat) {
@@ -894,7 +907,7 @@
     state.frames.forEach(function (fr) { if (fr.id === id) { state.frameId = id; state.finish = fr.finish; state.fcolor = fr.color; state.fw = fr.profile; } });
     openDefaults(); update();
   });
-  onClick('#counts', function (b) { state.ok.count = true; state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
+  onClick('#counts', function (b) { state.ok.count = true; state.adjMsg = ''; state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
   onClick('#slotTabs', function (b) { state.selected = Number(b.getAttribute('data-slot')); update(); });
   onClick('#swatches', function (b) { chooseFabric(b.getAttribute('data-mat')); });
   onClick('#collections', function (b) { state.coll = b.getAttribute('data-coll'); buildFabrics(); update(); });
@@ -916,7 +929,7 @@
   });
   onClick('#photoSizes', function (b) {
     var p = b.getAttribute('data-photo').split('x'), lo = Number(p[0]), hi = Number(p[1]);
-    state.ok.photo = true;
+    state.ok.photo = true; state.adjMsg = '';
     if (photoKey() === lo + 'x' + hi) { update(); return; }
     var landscape = num(state.ow, 10) > num(state.oh, 15);
     state.ow = landscape ? hi : lo; state.oh = landscape ? lo : hi;
@@ -1186,42 +1199,55 @@
   /* ---------- parcours par étape (téléphone) ----------
      En dessous de 900 px de large : l'aperçu reste en haut, une seule étape est affichée dessous, avec Précédent / Suivant.
      Ce sont les mêmes sections que sur ordinateur ; seules des classes changent, rien n'est dupliqué. */
-  var WIZ_LABELS = ['Cadre', 'Photos', 'Tissu', 'Position', 'Résumé'];
-  var WIZ_ICONS = ['cadre', 'photos', 'tissu', 'position', 'resume'];
+  var WIZ_LABELS = ['Photos', 'Tissu', 'Cadre', 'Résumé'];
+  var WIZ_ICONS = ['photos', 'tissu', 'cadre', 'resume'];
   var wiz = { on: false, i: 0, steps: [], tabs: [] };
   /* indicateur « suite » : visible tant qu'il reste du contenu à faire défiler dans l'étape */
   /* L'indicateur « Voir la suite » est remplacé par la barre de défilement toujours visible (CSS). */
   function moreSync() { }
-  /* Chaque étape doit être validée (choix cliqués) pour activer « Suivant ». */
+  /* Informations manquantes, par étape : la navigation est libre, seul l'envoi exige que tout soit renseigné. */
   function stepMissing(k) {
     var m = [];
-    if (k === 0) { if (state.frames.length > 1 && !state.ok.frame) m.push('choisir la finition'); if (!state.ok.size) m.push('choisir la dimension du cadre'); }
-    if (k === 1) {
-      if (!state.ok.photo) m.push('choisir la dimension photo');
+    if (k === 0) {
+      if (!state.ok.photo) m.push('choisir le format de la photo');
       if (!state.ok.count) m.push('choisir le nombre de photos');
       if (!ADMIN) {  /* en mode ?admin, l'import n'est pas exigé (tests) */
         var done = 0, n;
         for (n = 0; n < state.count; n++) if (state.slots[n] && !state.slots[n].sample) done++;
         if (done < state.count) m.push(state.count === 1 ? 'importer la photo' : 'importer toutes les photos (' + done + ' sur ' + state.count + ')');
       }
-      if (!state.ok.orient) m.push('choisir l’orientation');
+      if (!state.ok.orient) m.push('choisir l’orientation de la photo');
     }
-    if (k === 2) { if (!state.matChosen) m.push('choisir un tissu (ou « Sans tissu »)'); }
+    if (k === 1) { if (!state.matChosen) m.push('choisir un tissu (ou « Sans tissu »)'); }
+    if (k === 2) { if (state.frames.length > 1 && !state.ok.frame) m.push('choisir la finition du cadre'); if (!state.ok.size) m.push('choisir la dimension du cadre'); }
     return m;
   }
+  function allMissing() {
+    var out = [];
+    [0, 1, 2].forEach(function (k) { stepMissing(k).forEach(function (t) { out.push({ k: k, t: t }); }); });
+    return out;
+  }
   function gateSync() {
-    if (!wiz.steps.length) return;
-    wiz.steps.forEach(function (s, k) {
-      var nx = s.querySelector('.wiz-next'), hint = s.querySelector('.wiz-hint'); if (!nx || !hint) return;
-      var m = stepMissing(k);
-      nx.disabled = m.length > 0;
-      hint.hidden = m.length === 0;
-      hint.textContent = m.length ? 'Pour continuer : ' + m.join(', ') + '.' : '';
-    });
+    var box = $('#missing'); if (!box) return;
+    var miss = allMissing(), sb = $('#sendBtn');
+    box.textContent = '';
+    if (miss.length) {
+      var p = document.createElement('p'); p.className = 'missing-title'; p.textContent = 'Informations manquantes pour envoyer la création :'; box.appendChild(p);
+      var ul = document.createElement('ul');
+      miss.forEach(function (it) {
+        var li = document.createElement('li'), b = document.createElement('button');
+        b.type = 'button'; b.className = 'link'; b.textContent = WIZ_LABELS[it.k] + ' : ' + it.t;
+        b.addEventListener('click', function () { wizShow(it.k, true); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    }
+    box.hidden = miss.length === 0;
+    if (sb) { sb.disabled = miss.length > 0; if (miss.length) sb.setAttribute('aria-describedby', 'missing'); else sb.removeAttribute('aria-describedby'); }
+    if (wiz.tabs) wiz.tabs.forEach(function (t, k) { if (k < 3) t.classList.toggle('is-todo', stepMissing(k).length > 0); });
   }
   function wizShow(i, byUser) {
     var last = wiz.steps.length - 1;
-    if (byUser && i > wiz.i) { for (var g = wiz.i; g < Math.min(i, last + 1); g++) if (stepMissing(g).length) return; }
     wiz.i = Math.max(0, Math.min(last, i));
     wiz.steps.forEach(function (s, k) { s.classList.toggle('is-current', k === wiz.i); });
     wiz.tabs.forEach(function (b, k) {
@@ -1278,10 +1304,11 @@
     wiz.steps = Array.prototype.slice.call(document.querySelectorAll('#controls > .step'));
     var nav = $('#wizNav');
     wiz.steps.forEach(function (s, k) {
-      var b = document.createElement('div'); b.className = 'wiz-step'; b.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-' + (WIZ_ICONS[k] || 'cadre') + '"/></svg><span>' + (WIZ_LABELS[k] || String(k + 1)) + '</span>';
-      /* Les onglets indiquent la progression : on change d'étape avec « Suivant » / « Précédent » uniquement. */
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wiz-step'; b.innerHTML = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-' + (WIZ_ICONS[k] || 'cadre') + '"/></svg><span>' + (WIZ_LABELS[k] || String(k + 1)) + '</span>';
+      b.setAttribute('aria-label', 'Étape ' + (k + 1) + ' sur ' + wiz.steps.length + ' : ' + (WIZ_LABELS[k] || ''));
+      b.addEventListener('click', function () { wizShow(k, true); });
       nav.appendChild(b); wiz.tabs.push(b);
-      var last = wiz.steps.length - 1, act = document.createElement('div'), nxBtn = null;
+      var last = wiz.steps.length - 1, act = document.createElement('div');
       act.className = 'wiz-actions' + (k === last ? ' one' : '');
       if (k === 0) {
         var hm = document.createElement('button'); hm.type = 'button'; hm.className = 'btn ghost wiz-prev wiz-home';
@@ -1291,10 +1318,9 @@
         pv.textContent = '← Précédent'; pv.addEventListener('click', function () { wizShow(k - 1, true); }); act.appendChild(pv);
       }
       if (k < last) {
-        var nx = nxBtn = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-next';
+        var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-next';
         nx.textContent = 'Suivant : ' + (WIZ_LABELS[k + 1] || '') + ' →'; nx.addEventListener('click', function () { wizShow(k + 1, true); }); act.appendChild(nx);
       }
-      if (k < last) { var hint = document.createElement('p'); hint.className = 'wiz-hint'; hint.id = 'wizHint' + k; hint.hidden = true; hint.setAttribute('role', 'status'); s.appendChild(hint); nxBtn.setAttribute('aria-describedby', hint.id); }
       s.appendChild(act);
     });
     gateSync();

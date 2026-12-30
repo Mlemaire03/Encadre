@@ -261,7 +261,9 @@ body.fs-lock .wiz-nav { display: none; }
 
 /* ---------- étape « placement » ---------- */
 .place-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--line-strong); background: var(--paper); }
-.place-ico { color: var(--accent); flex: none; }
+.place-ico { color: var(--accent); flex: none; width: 26px; height: 26px; }
+.place-head { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.place-head .place-title { margin: 0; }
 .place-title { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
 .place-text { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink); }
 .place-text:last-child { margin-bottom: 0; }
@@ -353,7 +355,7 @@ body.is-wizard .top { position: relative; }
 .step h2 .ico { align-self: center; color: var(--ink); }
 body.is-wizard .step h2 { gap: 10px; }
 body.is-wizard .step h2 .ico { width: 20px; height: 20px; }
-body.is-wizard .wiz-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+body.is-wizard .wiz-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .wiz-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .wiz-step .ico { width: 16px; height: 16px; opacity: .8; }
 .wiz-step[aria-current="step"] .ico { opacity: 1; }
@@ -371,9 +373,18 @@ body.is-wizard .controls::-webkit-scrollbar-thumb { background: #8c8377; border-
 @supports (-moz-appearance: none) { body.is-wizard .controls { scrollbar-width: thin; scrollbar-color: #8c8377 rgba(31, 26, 20, .09); } }
 
 /* ---------- onglets : simple indicateur de progression, non cliquables ---------- */
-.wiz-step { cursor: default; pointer-events: none; user-select: none; -webkit-user-select: none; font-family: inherit; }
+.wiz-step { cursor: pointer; font-family: inherit; position: relative; }
 
 /* ---------- « Suivant » inactif tant que l'étape n'est pas validée ---------- */
 .wiz-actions .btn.wiz-next:disabled { opacity: 1; background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
 .wiz-hint { margin: 2px 0 -4px; font-size: 12px; line-height: 1.4; color: var(--muted); }
 .wiz-hint[hidden] { display: none; }
+
+/* ---------- navigation libre ; l'envoi exige que tout soit renseigné ---------- */
+.wiz-step.is-todo span::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.missing { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--warn-bg); color: var(--warn); font-size: 13px; line-height: 1.5; }
+.missing p { margin: 0 0 6px; font-weight: 700; }
+.missing ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.missing button.link { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.btn.primary:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+.chips button:disabled { cursor: not-allowed; }

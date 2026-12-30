@@ -52,50 +52,50 @@
     <nav class="wiz-nav" id="wizNav" aria-label="Étapes de création" hidden></nav>
 
     <div class="controls" id="controls">
-      <section class="step" aria-labelledby="s1">
-        <h2 id="s1"><span class="num">01</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-cadre"/></svg>Le cadre</h2>
-        <div class="field" id="frameField" hidden>
-          <span class="lab">Finition</span>
-          <div class="chips" id="frames"></div>
-        </div>
+      <section class="step place" aria-labelledby="s2">
+        <h2 id="s2"><span class="num">01</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-photos"/></svg>Les photos</h2>
         <div class="field">
-          <div class="lab-row"><span class="lab">Dimension du cadre</span><button type="button" class="info" id="profInfo" aria-controls="profNote" aria-expanded="false" aria-label="Plus d’informations : dimension du cadre">i</button></div>
-          <p class="info-text" id="profNote" hidden></p>
-          <div class="chips" id="sizes"></div>
-          <button type="button" class="btn quiet" id="swapFrame" hidden>Inverser le sens</button>
-        </div>
-      </section>
-
-      <section class="step" aria-labelledby="s2">
-        <h2 id="s2"><span class="num">02</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-photos"/></svg>Les photos</h2>
-        <div class="field">
-          <div class="lab-row"><span class="lab">Dimension photo</span><button type="button" class="info" id="photoInfo" aria-controls="photoNote" aria-expanded="false" aria-label="Plus d’informations : dimension photo">i</button></div>
+          <div class="lab-row"><span class="lab">Format de la photo</span><button type="button" class="info" id="photoInfo" aria-controls="photoNote" aria-expanded="false" aria-label="Plus d’informations : format de la photo">i</button></div>
           <p class="info-text" id="photoNote" hidden>Une seule dimension par cadre : toutes les photos ont le même format.</p>
           <div class="chips" id="photoSizes"></div>
         </div>
         <div class="field">
-          <div class="lab-row"><span class="lab">Nombre de photos</span><button type="button" class="info" id="countInfo" aria-controls="countNote" aria-expanded="false" aria-label="Plus d’informations : nombre de photos" hidden>i</button></div>
-          <p class="info-text" id="countNote" hidden>Choisir un format plus petit pour ajouter davantage de photos.</p>
+          <span class="lab">Nombre de photos</span>
           <div class="chips" id="counts"></div>
+          <p class="info-text" id="countNote" role="status" hidden></p>
         </div>
-        <p class="note" id="fitNote" hidden></p>
-        <div class="field" id="slotField"><div class="chips" id="slotTabs"></div></div>
-        <div class="photo-panel">
-          <p class="name" id="slotName"></p>
-          <div class="photo-actions">
-            <button type="button" class="btn" id="photoBtn">Importer une photo</button>
+        <div class="field">
+          <span class="lab">Importer la ou les photos</span>
+          <div id="slotField"><div class="chips" id="slotTabs"></div></div>
+          <div class="photo-panel">
+            <p class="name" id="slotName"></p>
+            <div class="photo-actions">
+              <button type="button" class="btn" id="photoBtn">Importer une photo</button>
+            </div>
           </div>
+          <p class="note" id="qualNote" role="status" hidden></p>
+          <input class="sr" type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-label="Choisir une photo">
         </div>
-        <p class="note" id="qualNote" role="status" hidden></p>
-        <input class="sr" type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-label="Choisir une photo">
         <div class="field inline">
           <span class="lab">Orientation</span>
           <div class="chips" id="orient"></div>
         </div>
+        <p class="note" id="fitNote" hidden></p>
+        <div class="field">
+          <span class="lab">Positionnement</span>
+          <div class="place-card">
+            <div>
+              <div class="place-head"><svg class="ico place-ico" aria-hidden="true" focusable="false"><use href="#i-position"/></svg><p class="place-title">Placer les photos librement</p></div>
+              <p class="place-text">Faire glisser une photo dans l’aperçu pour la positionner librement dans le cadre. Un aimant aide à l’aligner.</p>
+              <p class="place-text" id="placeMulti" hidden>Chaque photo se déplace séparément : l’écart entre les photos se règle à la main.</p>
+            </div>
+          </div>
+          <button type="button" class="btn place-fs" id="placeFs">Placer en plein écran</button>
+        </div>
       </section>
 
-      <section class="step" aria-labelledby="s4" data-more="Voir tous les tissus">
-        <h2 id="s4"><span class="num">03</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tissu"/></svg>Le tissu</h2>
+      <section class="step" aria-labelledby="s4">
+        <h2 id="s4"><span class="num">02</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tissu"/></svg>Le tissu</h2>
         <div class="field" id="collField" hidden>
           <div class="chips" id="collections" role="group" aria-label="Filtrer par collection"></div>
         </div>
@@ -104,22 +104,25 @@
         <p class="admin" id="catStatus" hidden></p>
       </section>
 
-      <section class="step place" aria-labelledby="s3b">
-        <h2 id="s3b"><span class="num">04</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-position"/></svg>Le positionnement</h2>
-        <div class="place-card">
-          
-          <div>
-            <p class="place-title">Placer les photos librement</p>
-            <p class="place-text">Faire glisser une photo dans l’aperçu pour la positionner librement dans le cadre. Un aimant aide à l’aligner.</p>
-            <p class="place-text" id="placeMulti" hidden>Chaque photo se déplace séparément : l’écart entre les photos se règle à la main.</p>
-          </div>
+      <section class="step" aria-labelledby="s1">
+        <h2 id="s1"><span class="num">03</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-cadre"/></svg>Le cadre</h2>
+        <div class="field" id="frameField" hidden>
+          <span class="lab">Finition</span>
+          <div class="chips" id="frames"></div>
         </div>
-        <button type="button" class="btn place-fs" id="placeFs">Placer en plein écran</button>
+        <div class="field">
+          <div class="lab-row"><span class="lab">Dimension du cadre</span><button type="button" class="info" id="profInfo" aria-controls="profNote" aria-expanded="false" aria-label="Plus d’informations : dimension du cadre">i</button></div>
+          <p class="info-text" id="profNote" hidden></p>
+          <div class="chips" id="sizes"></div>
+          <p class="note" id="sizeNote" hidden></p>
+          <button type="button" class="btn quiet" id="swapFrame" hidden>Inverser le sens</button>
+        </div>
       </section>
 
       <section class="step recap" aria-labelledby="s5" aria-live="polite">
         <h2 id="s5"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-resume"/></svg>Récapitulatif</h2>
         <dl id="recap"></dl>
+        <div class="missing" id="missing" role="status" hidden></div>
         <div class="actions">
           <button type="button" class="btn primary" id="sendBtn" hidden>Envoyer ma création</button>
           <button type="button" class="btn" id="exportBtn">Télécharger l'aperçu</button>
