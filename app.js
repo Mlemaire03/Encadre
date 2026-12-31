@@ -14,7 +14,8 @@
   var MIN_MARGIN = 0.3;   /* marge minimale entre une ouverture et le bord visible du cadre (cm) */
   var FIT_MARGIN = 1;     /* marge laissée à l'ajustement automatique des ouvertures (cm) */
   var PHOTOS = [{ label: '10 × 15 cm', a: 10, b: 15 }, { label: '7,5 × 10 cm', a: 7.5, b: 10 }, { label: '5 × 3,7 cm', a: 3.7, b: 5 }];   /* dimensions photo proposées (cm, petit côté puis grand côté) */
-  var SIZES = [[21, 30], [26, 26]];   /* dimensions extérieures proposées (cm) */
+  var DEFAULT_SIZES = [[21, 30], [26, 26]];   /* dimensions de repli, si la feuille « cadres » n'en indique pas */
+  var SIZES = DEFAULT_SIZES;   /* dimensions extérieures proposées (cm) : celles de la feuille « cadres » */
   var DEFAULT_FRAMES = [
     { id: 'noir', name: 'Noir mat', finish: 'noir', color: '', profile: 1.5 },
     { id: 'chene', name: 'Chêne clair', finish: 'chene', color: '', profile: 2 }
@@ -209,6 +210,70 @@
   function frameName() {
     for (var i = 0; i < state.frames.length; i++) if (state.frames[i].id === state.frameId) return state.frames[i].name;
     return 'Cadre';
+  }
+
+  /* ---------- prix ---------- */
+  /* Prix d'une création = prix du cadre (couleur + dimension, feuille « cadres ») + supplément du tissu (feuille « tissus »).
+     Ne dépend pas du nombre de photos. Sans aucun prix dans la feuille, rien n'est affiché. */
+  function money(n) {
+    var r = Math.round(n * 100) / 100, t = (Math.abs(r - Math.round(r)) < 0.001 ? String(Math.round(r)) : r.toFixed(2)).replace('.', ',');
+    return t + '\u00a0' + (CFG.devise || '€');
+  }
+  function hasPrice(v) { return v && v.price !== null && v.price !== undefined; }
+  function curFrame() { for (var i = 0; i < state.frames.length; i++) if (state.frames[i].id === state.frameId) return state.frames[i]; return null; }
+  function frameChosen() { return state.ok.frame || state.frames.length < 2; }
+  /* Variante (prix, stock) d'un cadre pour une dimension « 21x30 » ; sans tableau de variantes (ancien format), tout est permis. */
+  function variantOf(fr, key) {
+    if (!fr) return null;
+    if (!fr.variants) return { price: null, inStock: fr.inStock !== false };
+    return fr.variants[key] || fr.variants['*'] || null;
+  }
+  function variantOk(fr, key) { var v = variantOf(fr, key); return !!v && v.inStock !== false; }
+  function anyFrameOk(key) { return state.frames.some(function (f) { return f.inStock !== false && variantOk(f, key); }); }
+  /* Prix d'une dimension : pour le cadre choisi, sinon le plus bas des cadres en stock (from = « dès »). */
+  function sizePrice(key) {
+    var list = frameChosen() ? [curFrame()] : state.frames.filter(function (f) { return f.inStock !== false; }), ps = [];
+    list.forEach(function (f) { var v = variantOf(f, key); if (v && v.inStock !== false && hasPrice(v)) ps.push(v.price); });
+    if (!ps.length) return null;
+    var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
+    return { p: lo, from: hi - lo > 0.001 };
+  }
+  function allKeys() { return SIZES.map(function (d) { return d[0] + 'x' + d[1]; }); }
+  function minPriceAll() {
+    var m = null;
+    state.frames.forEach(function (f) { if (f.inStock === false) return; allKeys().concat(['*']).forEach(function (k) { var v = f.variants && f.variants[k]; if (v && v.inStock !== false && hasPrice(v) && (m === null || v.price < m)) m = v.price; }); });
+    return m;
+  }
+  /* { exact, frame, fabric, total } : exact = cadre et dimension choisis ; sinon « à partir de » le plus bas prix possible. */
+  function totals() {
+    if (!state.priced) return null;
+    var f = fabricById(state.mat), sup = (state.matChosen && f && f.price > 0) ? f.price : 0, v;
+    if (frameChosen() && state.ok.size) {
+      v = variantOf(curFrame(), sizeKey());
+      return hasPrice(v) ? { exact: true, frame: v.price, fabric: sup, total: v.price + sup } : null;
+    }
+    var keys = state.ok.size ? [sizeKey()] : allKeys().concat(['*']), frs = frameChosen() ? [curFrame()] : state.frames.filter(function (x) { return x.inStock !== false; }), m = null;
+    frs.forEach(function (fr) { keys.forEach(function (k) { v = fr && fr.variants && fr.variants[k]; if (v && v.inStock !== false && hasPrice(v) && (m === null || v.price < m)) m = v.price; }); });
+    return m === null ? null : { exact: false, total: m + sup };
+  }
+  function syncPrice() {
+    var t = totals(), pill = $('#pricePill');
+    if (!pill) return;
+    pill.hidden = !t;
+    if (t) { $('#ppL').textContent = t.exact ? 'Total' : 'À partir de'; $('#ppV').textContent = money(t.total); }
+  }
+  /* Si la dimension actuelle n'existe pas (ou plus en stock) pour la couleur de cadre choisie, on passe à la première qui existe. */
+  function ensureSize() {
+    var fr = curFrame(), k = sizeKey();
+    if (allKeys().indexOf(k) >= 0 && (!fr || variantOk(fr, k))) return false;
+    var cand = SIZES.filter(function (d) { return !fr || variantOk(fr, d[0] + 'x' + d[1]); });
+    var alt = cand.filter(function (d) { return fitsSize(state.count, d); })[0] || cand[0];
+    if (!alt) return false;
+    var sd = sizeDims(alt), old = fmt(num(state.W, 21)) + ' × ' + fmt(num(state.H, 30)) + ' cm';
+    state.W = sd[0]; state.H = sd[1]; state.mw = sd[0]; state.mh = sd[1]; state.off = [];
+    state.slots.forEach(function (sl) { if (sl) { sl.ox = 0; sl.oy = 0; } });
+    if (state.ok.size) state.adjMsg = 'La dimension ' + old + ' n’est pas proposée pour ce cadre : elle passe à ' + fmt(sd[0]) + ' × ' + fmt(sd[1]) + ' cm.';
+    return true;
   }
 
   /* ---------- mise en page en cm ---------- */
@@ -549,13 +614,15 @@
       var s = slot(i);
       return '<tr><th>Ouverture ' + (i + 1) + '</th><td>' + left + '<br>' + top + '<br><span style="color:#6f665c">Photo : ' + esc(s.sample ? 'exemple (à fournir)' : s.name) + '</span></td></tr>';
     }).join('');
+    var T = totals(), prix = (T && T.exact) ? row('Prix du cadre', esc(money(T.frame))) + (T.fabric > 0 ? row('Supplément tissu', esc('+ ' + money(T.fabric))) : '') + row('Total', '<strong>' + esc(money(T.total)) + '</strong>') : '';
     var last = L.open[L.open.length - 1];
     var ctrl = row('Contrôle (dernière ouverture)', esc('marge droite ' + fmt(L.mw - last.x - last.w) + ' cm, marge basse ' + fmt(L.mh - last.y - last.h) + ' cm'));
     return '<article class="fiche"><div class="f-head"><h2 id="ficheTitle">Fiche de production</h2><span class="f-date">Encadré. · ' + esc(date) + '</span></div>' +
       '<div class="f-grid"><div><img src="' + img + '" alt="Aperçu de l’encadrement"></div><div style="display:grid;gap:18px">' +
       '<div class="f-sec"><h3>Cadre</h3><table>' + cadre + '</table></div>' +
       '<div class="f-sec"><h3>Passe-partout</h3><table>' + mat + '</table></div>' +
-      '<div class="f-sec"><h3>Ouvertures</h3><table>' + open + '</table></div></div></div>' +
+      '<div class="f-sec"><h3>Ouvertures</h3><table>' + open + '</table></div>' +
+      (prix ? '<div class="f-sec"><h3>Prix</h3><table>' + prix + '</table></div>' : '') + '</div></div>' +
       '<div class="f-sec"><h3>Position des ouvertures, mesurée depuis le bord extérieur du passe-partout</h3><table>' + pos + ctrl + '</table></div></article>';
   }
   function ficheDocument(inner) {
@@ -636,12 +703,13 @@
   }
   function showQuality(sel, text) { var e = $(sel); e.hidden = !text; if (e.textContent !== text) e.textContent = text; }
   function creationJson(info) {
-    var L = computeLayout(), f = (state.fabrics || []).filter(function (x) { return x.id === state.mat; })[0];
+    var L = computeLayout(), f = (state.fabrics || []).filter(function (x) { return x.id === state.mat; })[0], T = totals();
     return {
       reference: info.ref, date: new Date().toISOString(), prenom: info.prenom, email: info.email, commentaire: info.message,
-      cadre: { finition: state.frameId, largeur_cm: L.fw, hauteur_cm: L.fh, profil_cm: L.fwid },
+      cadre: { finition: state.frameId, nom: frameName(), largeur_cm: L.fw, hauteur_cm: L.fh, profil_cm: L.fwid },
       ouvertures: { nombre: state.count, largeur_cm: num(state.ow, 10), hauteur_cm: num(state.oh, 15) },
       tissu: f ? { id: f.id, nom: f.name } : { id: state.mat, nom: state.mat === 'white' ? 'Sans tissu' : state.mat },
+      prix: (T && T.exact) ? { cadre: T.frame, supplement_tissu: T.fabric, total: T.total, devise: CFG.devise || '€' } : undefined,
       photos: info.photos, appareil: (navigator.userAgent || '').slice(0, 160)
     };
   }
@@ -707,9 +775,16 @@
     rows.push(['Format', fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm' + (state.count > 1 ? ' chacune' : '')]);
     rows.push(['Passe-partout', matLabel()]);
     rows.push(['Cadre', frameName() + ', ' + fmt(L.fw) + ' × ' + fmt(L.fh) + ' cm, bord ' + fmt(L.fwid) + ' cm']);
+    var T = totals();
+    if (T && T.exact) {
+      rows.push(['Prix du cadre', money(T.frame)]);
+      if (T.fabric > 0) rows.push(['Supplément tissu', '+ ' + money(T.fabric)]);
+      rows.push(['Total', money(T.total), 'tot']);
+    }
     dl.textContent = '';
     rows.forEach(function (r) {
       var dt = document.createElement('dt'), dd = document.createElement('dd');
+      if (r[2]) { dt.className = r[2]; dd.className = r[2]; }
       dt.textContent = r[0]; dd.textContent = r[1]; dl.appendChild(dt); dl.appendChild(dd);
     });
   }
@@ -735,13 +810,14 @@
     var n = document.createElement('span'); n.className = 'n'; n.textContent = f.name;
     var c = document.createElement('span'); c.className = 'c'; c.textContent = f.collection || '';
     t.appendChild(n); if (f.collection) t.appendChild(c);
+    if (state.priced && f.price > 0) { var pp = document.createElement('span'); pp.className = 'p'; pp.textContent = '+ ' + money(f.price); t.appendChild(pp); }
     b.appendChild(im); b.appendChild(t); return b;
   }
   function frameDot(fr) { return fr.finish === 'noir' ? '#1d1c1b' : fr.finish === 'chene' ? '#d8b98a' : (fr.color || '#8b7355'); }
   function buildFrames() {
     var box = $('#frames'); box.textContent = '';
     state.frames.forEach(function (fr) {
-      var c = mkChip(fr.name, 'data-frame', fr.id, frameDot(fr));
+      var c = mkChip(fr.short || fr.name, 'data-frame', fr.id, frameDot(fr));
       if (fr.inStock === false) {
         c.classList.add('is-out'); c.disabled = true; c.setAttribute('aria-label', fr.name + ' : hors stock');
         var t = document.createElement('span'); t.className = 'tag-out'; t.textContent = 'Hors stock'; c.appendChild(t);
@@ -763,6 +839,15 @@
     box.textContent = '';
     box.appendChild(mkSwatch({ id: 'white', name: 'Sans tissu', collection: 'Passe-partout brut', src: '' }));
     state.fabrics.forEach(function (f) { if (state.coll === 'all' || f.collection === state.coll) box.appendChild(mkSwatch(f)); });
+  }
+  function buildSizes() {
+    var box = $('#sizes'); box.textContent = '';
+    SIZES.forEach(function (d) {
+      var b = mkChip('', 'data-size', d[0] + 'x' + d[1]);
+      var l = document.createElement('span'); l.className = 'sz'; l.textContent = fmt(d[0]) + ' × ' + fmt(d[1]) + ' cm';
+      var pr = document.createElement('span'); pr.className = 'pr'; pr.hidden = true;
+      b.appendChild(l); b.appendChild(pr); box.appendChild(b);
+    });
   }
   function buildSlotTabs() {
     var box = $('#slotTabs'); box.textContent = '';
@@ -787,8 +872,17 @@
     pressed($('#photoSizes'), 'data-photo', state.ok.photo ? photoKey() : null);
     pressed($('#orient'), 'data-orient', state.ok.orient ? (num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v') : null);
     $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = !state.ok.photo || (n !== state.count && !fitsNow(n)); });
-    $('#sizes').querySelectorAll('button').forEach(function (b) { var p = b.getAttribute('data-size').split('x'); b.disabled = !fitsSize(state.count, [Number(p[0]), Number(p[1])]); });
-    var sn = $('#sizeNote'), anyOff = !!$('#sizes').querySelector('button:disabled');
+    var fitOff = false, frSel = frameChosen() ? curFrame() : null;
+    $('#sizes').querySelectorAll('button').forEach(function (b) {
+      var k = b.getAttribute('data-size'), p = k.split('x'), fit = fitsSize(state.count, [Number(p[0]), Number(p[1])]);
+      var v = frSel ? variantOf(frSel, k) : null, avail = frSel ? variantOk(frSel, k) : anyFrameOk(k), sp = (state.priced && avail) ? sizePrice(k) : null;
+      if (!fit) fitOff = true;
+      b.disabled = !fit || !avail; b.classList.toggle('is-out', !avail);
+      var pr = b.querySelector('.pr'), txt = !avail ? (v ? 'Hors stock' : 'Indisponible') : (sp ? (sp.from ? 'dès ' : '') + money(sp.p) : '');
+      if (pr) { if (pr.textContent !== txt) pr.textContent = txt; pr.hidden = !txt; pr.classList.toggle('tag-out', !avail); }
+    });
+    syncPrice();
+    var sn = $('#sizeNote'), anyOff = fitOff;
     sn.hidden = !anyOff; sn.textContent = anyOff ? 'Certaines dimensions ne sont pas proposées : les photos choisies (' + state.count + ' photo' + (state.count > 1 ? 's' : '') + ', ' + fmt(num(state.ow, 10)) + ' × ' + fmt(num(state.oh, 15)) + ' cm) n’y tiennent pas. Le nombre ou le format se modifie à l’étape Photos.' : '';
 
     $('#placeMulti').hidden = state.count < 2;
@@ -854,9 +948,15 @@
     state.source = cat.source;
     state.fabrics = (cat.tissus || []).map(function (t) { t.status = 'idle'; return t; });
     state.frames = (cat.cadres && cat.cadres.length) ? cat.cadres : DEFAULT_FRAMES;
+    SIZES = (cat.sizes && cat.sizes.length) ? cat.sizes : DEFAULT_SIZES;
+    state.priced = state.frames.some(function (f) { return f.variants && Object.keys(f.variants).some(function (k) { return hasPrice(f.variants[k]); }); });
     var fr = null; state.frames.forEach(function (x) { if (x.id === state.frameId && x.inStock !== false) fr = x; });
     if (!fr) { fr = state.frames.filter(function (x) { return x.inStock !== false; })[0] || state.frames[0]; state.frameId = fr.id; state.fw = fr.profile; if (state.autoOpen) { var d0 = defaultOpen(state.W, state.H, state.fw); state.ow = d0.ow; state.oh = d0.oh; } }
     state.finish = fr.finish; state.fcolor = fr.color;
+    buildSizes();
+    if (ensureSize()) { if (state.autoOpen) { var d1 = defaultOpen(state.W, state.H, state.fw); state.ow = d1.ow; state.oh = d1.oh; } fixCount(); }
+    var wp = $('#wPrice'), mp = state.priced ? minPriceAll() : null;
+    if (wp && mp !== null) wp.textContent = money(mp);
     var stocked = state.fabrics.filter(function (x) { return x.inStock !== false; });
     if (state.mat !== 'white' && (!fabricById(state.mat) || fabricById(state.mat).inStock === false)) state.mat = 'white';
     if (state.mat === 'white' && !state.matChosen && stocked.length) {
@@ -918,7 +1018,9 @@
     var id = b.getAttribute('data-frame'); state.ok.frame = true;
     if (state.frames.some(function (fr) { return fr.id === id && fr.inStock === false; })) return;
     state.frames.forEach(function (fr) { if (fr.id === id) { state.frameId = id; state.finish = fr.finish; state.fcolor = fr.color; state.fw = fr.profile; } });
-    openDefaults(); update();
+    var moved = ensureSize();
+    openDefaults();
+    if (moved) frameChanged(); else update();
   });
   onClick('#counts', function (b) { state.ok.count = true; state.adjMsg = ''; state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
   onClick('#slotTabs', function (b) { state.selected = Number(b.getAttribute('data-slot')); update(); });
@@ -1388,8 +1490,7 @@
     COUNTS.forEach(function (n) { $('#counts').appendChild(mkChip(String(n), 'data-count', n)); });
     PHOTOS.forEach(function (p) { $('#photoSizes').appendChild(mkChip(p.label, 'data-photo', p.a + 'x' + p.b)); });
     [['v', 'Verticale'], ['h', 'Horizontale']].forEach(function (o) { $('#orient').appendChild(mkChip(o[1], 'data-orient', o[0])); });
-    SIZES.forEach(function (d) { $('#sizes').appendChild(mkChip(d[0] + ' × ' + d[1] + ' cm', 'data-size', d[0] + 'x' + d[1])); });
-    buildFrames(); buildSlotTabs(); update(); wizInit(); welcomeInit();
+    buildSizes(); buildFrames(); buildSlotTabs(); update(); wizInit(); welcomeInit();
     if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapshot);
     window.EncadreCatalogue.load(CFG).then(setCatalogue, function () { setCatalogue({ tissus: [], cadres: [], source: 'none' }); });
   }

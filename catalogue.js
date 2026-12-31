@@ -1,7 +1,7 @@
 /* Chargement du catalogue (tissus, cadres) : Google Sheets publié en CSV, puis dernier catalogue mémorisé, puis fichiers locaux. */
 (function () {
   'use strict';
-  var CACHE_KEY = 'encadre.catalogue.v1';
+  var CACHE_KEY = 'encadre.catalogue.v2';
 
   function parseCsv(text) {
     var rows = [], row = [], cell = '', q = false, i, c;
@@ -42,6 +42,23 @@
     return /^(oui|o|yes|y|true|vrai|1|x|ok|dispo|disponible)$/i.test(String(v).trim());
   }
   function numFr(v, d) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : d; }
+  /* Prix : « 45 », « 45,50 », « 45 € », « CHF 45.-» ; vide ou illisible = pas de prix (null). */
+  function priceOf(v) {
+    var t = String(v === undefined ? '' : v).replace(/[\s\u00a0]/g, '').replace(/[^0-9.,]/g, '');
+    if (!t) return null;
+    t = t.replace(',', '.').replace(/\.(?=.*\.)/g, '');
+    var n = parseFloat(t);
+    return isFinite(n) && n >= 0 ? n : null;
+  }
+  /* Dimension : « 21x30 », « 21 x 30 », « 21×30 cm », « 7,5 x 10 » -> { a: petit côté, b: grand côté, key: '21x30' }. */
+  function dimOf(v) {
+    var m = /(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)/i.exec(String(v || ''));
+    if (!m) return null;
+    var x = numFr(m[1], 0), y = numFr(m[2], 0);
+    if (!(x > 0 && y > 0)) return null;
+    var a = Math.min(x, y), b = Math.max(x, y);
+    return { a: a, b: b, key: a + 'x' + b };
+  }
 
   function cleanTissus(rows) {
     var seen = {}, out = [];
@@ -53,6 +70,7 @@
       out.push({
         inStock: yes(pick(o, ['disponible', 'dispo', 'actif', 'en_stock']), true),
         id: id, name: nom, collection: pick(o, ['collection', 'famille', 'categorie']) || '',
+        price: priceOf(pick(o, ['prix', 'price', 'tarif', 'supplement', 'supplement_prix'])) || 0,
         src: img, realW: numFr(pick(o, ['largeur_reelle_cm', 'largeur_reelle', 'largeur_cm', 'largeur']), 0),
         order: numFr(pick(o, ['ordre', 'order', 'position']), 1000 + idx)
       });
@@ -60,23 +78,59 @@
     out.sort(function (a, b) { return a.order - b.order; });
     return out;
   }
+  /* Cadres : une ligne par cadre + couleur + dimension (+ prix). Les lignes d'un même cadre et d'une même couleur
+     sont regroupées en un seul choix de couleur, avec une variante (prix, disponibilité) par dimension.
+     Ancien format (une ligne par finition, sans colonne dimension) : accepté, sans prix. */
   function cleanCadres(rows) {
-    var seen = {}, out = [];
+    var groups = {}, out = [];
     rows.forEach(function (o, idx) {
-      var nom = pick(o, ['nom', 'name']); if (!nom) return;
-      var id = slug(pick(o, ['id', 'reference', 'ref'])) || slug(nom);
-      if (seen[id]) return; seen[id] = 1;
-      var hex = pick(o, ['couleur', 'color']);
-      out.push({
-        inStock: yes(pick(o, ['disponible', 'dispo', 'actif', 'en_stock']), true),
-        id: id, name: nom, finish: key(pick(o, ['finition', 'finish'])) || 'noir',
-        color: /^#?[0-9a-f]{6}$/i.test(hex) ? (hex[0] === '#' ? hex : '#' + hex) : '',
-        profile: numFr(pick(o, ['profil_cm', 'profil', 'largeur_profil_cm']), 1.5),
-        order: numFr(pick(o, ['ordre', 'order', 'position']), 1000 + idx)
-      });
+      var model = pick(o, ['cadre', 'modele', 'nom_cadre']);
+      var rawCol = pick(o, ['couleur', 'color', 'coloris']);
+      var hex = pick(o, ['couleur_hex', 'hex', 'code_couleur']);
+      if (!hex && /^#?[0-9a-f]{6}$/i.test(rawCol)) { hex = rawCol; rawCol = ''; }
+      var colName = rawCol || pick(o, ['nom', 'name']);
+      if (!model && !colName) return;
+      var gk = slug(model + ' ' + colName), dim = dimOf(pick(o, ['dimension', 'dimensions', 'taille', 'format']));
+      var g = groups[gk];
+      if (!g) {
+        var txt = key(model + ' ' + colName), fin = key(pick(o, ['finition', 'finish']));
+        if (!fin) fin = /noir|black|ebene/.test(txt) ? 'noir' : /chene|bois|oak|noyer|naturel/.test(txt) ? 'chene' : 'autre';
+        g = groups[gk] = {
+          id: slug(pick(o, ['id', 'reference', 'ref'])) || gk, model: model, colorName: colName,
+          finish: fin, color: /^#?[0-9a-f]{6}$/i.test(hex) ? (hex[0] === '#' ? hex : '#' + hex) : '',
+          profile: numFr(pick(o, ['profil_cm', 'profil', 'largeur_profil_cm']), 1.5),
+          order: numFr(pick(o, ['ordre', 'order', 'position']), 1000 + idx), variants: {}
+        };
+        out.push(g);
+      }
+      var vk = dim ? dim.key : '*';
+      if (!g.variants[vk]) g.variants[vk] = {
+        price: priceOf(pick(o, ['prix', 'price', 'tarif'])),
+        inStock: yes(pick(o, ['disponible', 'dispo', 'actif', 'en_stock']), true)
+      };
+    });
+    var models = {};
+    out.forEach(function (g) { if (g.model) models[g.model.toLowerCase()] = 1; });
+    var severalModels = Object.keys(models).length > 1;
+    out.forEach(function (g) {
+      g.name = (g.model && g.colorName) ? g.model + ' – ' + g.colorName : (g.colorName || g.model);
+      g.short = severalModels ? g.name : (g.colorName || g.model);
+      g.inStock = Object.keys(g.variants).some(function (k) { return g.variants[k].inStock; });
     });
     out.sort(function (a, b) { return a.order - b.order; });
     return out;
+  }
+  /* Dimensions proposées = celles qui figurent dans la feuille, du plus petit au plus grand. */
+  function sizesOf(cadres) {
+    var seen = {}, list = [];
+    (cadres || []).forEach(function (g) {
+      Object.keys(g.variants || {}).forEach(function (k) {
+        if (k === '*' || seen[k]) return; seen[k] = 1;
+        var p = k.split('x'); list.push([Number(p[0]), Number(p[1])]);
+      });
+    });
+    list.sort(function (x, y) { return (x[0] * x[1]) - (y[0] * y[1]) || x[0] - y[0]; });
+    return list;
   }
 
   function get(url, ms) {
@@ -97,7 +151,7 @@
       return Promise.all([
         get(cfg.tissusLocal).then(function (t) { return cleanTissus(parseCsv(t)); }),
         get(cfg.cadresLocal).then(function (t) { return cleanCadres(parseCsv(t)); }, function () { return []; })
-      ]).then(function (r) { return { tissus: r[0], cadres: r[1], source: 'local', at: Date.now() }; });
+      ]).then(function (r) { return { tissus: r[0], cadres: r[1], sizes: sizesOf(r[1]), source: 'local', at: Date.now() }; });
     }
     if (!remoteT) return local();
     return Promise.all([
@@ -105,7 +159,7 @@
       remoteC ? get(remoteC).then(function (t) { return cleanCadres(parseCsv(t)); }, function () { return []; }) : Promise.resolve([])
     ]).then(function (r) {
       if (!r[0].length) throw new Error('catalogue vide');
-      var cat = { tissus: r[0], cadres: r[1], source: 'sheet', at: Date.now() };
+      var cat = { tissus: r[0], cadres: r[1], sizes: sizesOf(r[1]), source: 'sheet', at: Date.now() };
       cacheWrite(cat);
       return cat;
     }).catch(function () {
@@ -115,5 +169,5 @@
     });
   }
 
-  window.EncadreCatalogue = { load: load, parseCsv: parseCsv, cleanTissus: cleanTissus, cleanCadres: cleanCadres };
+  window.EncadreCatalogue = { load: load, parseCsv: parseCsv, cleanTissus: cleanTissus, cleanCadres: cleanCadres, sizesOf: sizesOf, priceOf: priceOf, dimOf: dimOf };
 })();
