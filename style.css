@@ -415,3 +415,10 @@ body.is-wizard .controls::-webkit-scrollbar-thumb { background: #8c8377; border-
 .chip .pr[hidden] { display: none; }
 .swt .t .p { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .recap dt.tot, .recap dd.tot { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line-strong); font-weight: 700; }
+
+.chips .chip[hidden] { display: none !important; }
+
+/* prix dans le bouton « Suivant » (affichage par étapes, écrans étroits) ; la pastille sur l'aperçu n'y est pas affichée */
+.wiz-next .nx-p { margin-left: 8px; padding-left: 8px; border-left: 1px solid currentColor; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wiz-next .nx-p[hidden] { display: none; }
+@media (max-width: 899px) { .price-pill { display: none !important; } }

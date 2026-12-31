@@ -122,11 +122,11 @@
     if (!m) return false;
     return (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) < 90;
   }
-  function frameDark() { return state.finish === 'noir' || (state.finish !== 'chene' && isDark(state.fcolor)); }
+  function frameDark() { return state.finish === 'noir' || state.finish === 'noyer' || (state.finish !== 'chene' && isDark(state.fcolor)); }
   function wood(finish, color) {
     var ck = finish + '|' + color;
     if (woodCache[ck]) return woodCache[ck];
-    var c = newCanvas(1600, 200), g = c.getContext('2d'), r = rng(finish === 'chene' ? 7 : 11), i, y, x, len;
+    var c = newCanvas(1600, 200), g = c.getContext('2d'), r = rng(finish === 'chene' ? 7 : finish === 'noyer' ? 5 : 11), i, y, x, len;
     if (finish === 'chene') {
       g.fillStyle = '#d8b98a'; g.fillRect(0, 0, 1600, 200);
       for (i = 0; i < 14; i++) { g.fillStyle = 'rgba(' + (r() < 0.5 ? '150,105,55' : '246,222,178') + ',' + (0.06 + r() * 0.1) + ')'; g.fillRect(0, r() * 200, 1600, 10 + r() * 40); }
@@ -135,6 +135,16 @@
         g.strokeStyle = 'rgba(120,80,40,' + (0.05 + r() * 0.16) + ')'; g.lineWidth = 0.5 + r() * 1.4;
         g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + len * 0.3, y + (r() - 0.5) * 5, x + len * 0.7, y + (r() - 0.5) * 5, x + len, y + (r() - 0.5) * 3); g.stroke();
       }
+    } else if (finish === 'noyer') {
+      /* noyer : brun chaud, veinage sombre irrégulier, zones plus claires et plus foncées */
+      g.fillStyle = '#764f31'; g.fillRect(0, 0, 1600, 200);
+      for (i = 0; i < 26; i++) { g.fillStyle = 'rgba(' + (r() < 0.55 ? '58,34,18' : '160,112,70') + ',' + (0.12 + r() * 0.22) + ')'; g.fillRect(0, r() * 200, 1600, 10 + r() * 55); }
+      for (i = 0; i < 560; i++) {
+        y = r() * 200; x = r() * 1600; len = 70 + r() * 520;
+        g.strokeStyle = 'rgba(' + (r() < 0.82 ? '34,19,9' : '176,130,88') + ',' + (0.07 + r() * 0.22) + ')'; g.lineWidth = 0.5 + r() * 1.7;
+        g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + len * 0.3, y + (r() - 0.5) * 14, x + len * 0.7, y + (r() - 0.5) * 14, x + len, y + (r() - 0.5) * 6); g.stroke();
+      }
+      for (i = 0; i < 320; i++) { y = r() * 200; x = r() * 1600; g.fillStyle = 'rgba(30,17,8,' + (0.10 + r() * 0.22) + ')'; g.fillRect(x, y, 6 + r() * 26, 0.8 + r() * 1.1); }
     } else if (finish === 'noir') {
       g.fillStyle = '#1d1c1b'; g.fillRect(0, 0, 1600, 200);
       for (i = 0; i < 260; i++) {
@@ -257,7 +267,9 @@
     return m === null ? null : { exact: false, total: m + sup };
   }
   function syncPrice() {
-    var t = totals(), pill = $('#pricePill');
+    var t = totals(), pill = $('#pricePill'), txt = t ? (t.exact ? '' : 'dès ') + money(t.total) : '';
+    /* mobile (étapes une par une) : le prix est dans le bouton « Suivant » ; écran large : pastille sur l'aperçu */
+    document.querySelectorAll('.wiz-next .nx-p').forEach(function (e) { if (e.textContent !== txt) e.textContent = txt; e.hidden = !txt; });
     if (!pill) return;
     pill.hidden = !t;
     if (t) { $('#ppL').textContent = t.exact ? 'Total' : 'À partir de'; $('#ppV').textContent = money(t.total); }
@@ -813,7 +825,7 @@
     if (state.priced && f.price > 0) { var pp = document.createElement('span'); pp.className = 'p'; pp.textContent = '+ ' + money(f.price); t.appendChild(pp); }
     b.appendChild(im); b.appendChild(t); return b;
   }
-  function frameDot(fr) { return fr.finish === 'noir' ? '#1d1c1b' : fr.finish === 'chene' ? '#d8b98a' : (fr.color || '#8b7355'); }
+  function frameDot(fr) { return fr.finish === 'noir' ? '#1d1c1b' : fr.finish === 'noyer' ? '#764f31' : fr.finish === 'chene' ? '#d8b98a' : (fr.color || '#8b7355'); }
   function buildFrames() {
     var box = $('#frames'); box.textContent = '';
     state.frames.forEach(function (fr) {
@@ -876,7 +888,9 @@
     $('#sizes').querySelectorAll('button').forEach(function (b) {
       var k = b.getAttribute('data-size'), p = k.split('x'), fit = fitsSize(state.count, [Number(p[0]), Number(p[1])]);
       var v = frSel ? variantOf(frSel, k) : null, avail = frSel ? variantOk(frSel, k) : anyFrameOk(k), sp = (state.priced && avail) ? sizePrice(k) : null;
-      if (!fit) fitOff = true;
+      var absent = !!frSel && !v;   /* pas de ligne dans la feuille pour ce cadre et cette dimension : on ne la propose pas */
+      b.hidden = absent;
+      if (!fit && !absent) fitOff = true;
       b.disabled = !fit || !avail; b.classList.toggle('is-out', !avail);
       var pr = b.querySelector('.pr'), txt = !avail ? (v ? 'Hors stock' : 'Indisponible') : (sp ? (sp.from ? 'dès ' : '') + money(sp.p) : '');
       if (pr) { if (pr.textContent !== txt) pr.textContent = txt; pr.hidden = !txt; pr.classList.toggle('tag-out', !avail); }
@@ -928,12 +942,15 @@
   /* Taille proposée d (petit côté, grand côté), dans le même sens que le cadre actuel. */
   function sizeDims(d) { return (state.W > state.H && d[0] !== d[1]) ? [d[1], d[0]] : [d[0], d[1]]; }
   function fitsSize(n, d) { var s = sizeDims(d); return fitK(n, num(state.ow, 10), num(state.oh, 15), s[0], s[1]) >= 0.999; }
-  function fitsAnySize(n) { return SIZES.some(function (d) { return fitsSize(n, d); }); }
+  /* Dimensions réellement proposées : celles de la feuille « cadres » pour le cadre choisi (sinon pour l'un des cadres en stock). */
+  function sizesAvail() { var fr = frameChosen() ? curFrame() : null; return SIZES.filter(function (d) { var k = d[0] + 'x' + d[1]; return fr ? variantOk(fr, k) : anyFrameOk(k); }); }
+  function fitsAnySize(n) { return sizesAvail().some(function (d) { return fitsSize(n, d); }); }
   /* Le cadre se choisit en premier : une fois sa dimension choisie, seul ce qui y tient est proposé ; avant, tout ce qui tient dans l'un des cadres. */
   function fitsNow(n) { return state.ok.size ? countFits(n) : fitsAnySize(n); }
   function syncFrame() {
     if (state.ok.size || countFits(state.count)) return;
-    for (var i = 0; i < SIZES.length; i++) if (fitsSize(state.count, SIZES[i])) { var s = sizeDims(SIZES[i]); state.W = s[0]; state.H = s[1]; state.mw = state.W; state.mh = state.H; state.off = []; return; }
+    var SA = sizesAvail();
+    for (var i = 0; i < SA.length; i++) if (fitsSize(state.count, SA[i])) { var s = sizeDims(SA[i]); state.W = s[0]; state.H = s[1]; state.mw = state.W; state.mh = state.H; state.off = []; return; }
   }
   /* Si le nombre de photos ne tient plus avec la dimension choisie, on retient le plus grand nombre qui tient. */
   function fixCount() {
@@ -1456,11 +1473,14 @@
       }
       if (k < last) {
         var nx = document.createElement('button'); nx.type = 'button'; nx.className = 'btn primary wiz-next';
-        nx.textContent = 'Suivant : ' + (WIZ_LABELS[k + 1] || '') + ' →'; nx.addEventListener('click', function () { wizShow(k + 1, true); }); act.appendChild(nx);
+        var nl = document.createElement('span'), np = document.createElement('span'), na = document.createElement('span');
+        nl.textContent = 'Suivant'; np.className = 'nx-p'; np.hidden = true; na.setAttribute('aria-hidden', 'true'); na.textContent = ' →';
+        nx.appendChild(nl); nx.appendChild(np); nx.appendChild(na);
+        nx.addEventListener('click', function () { wizShow(k + 1, true); }); act.appendChild(nx);
       }
       s.appendChild(act);
     });
-    gateSync();
+    gateSync(); syncPrice();
     var ctl = $('#controls');
     ctl.addEventListener('scroll', moreSync, { passive: true });
     if (window.ResizeObserver) { var ro = new ResizeObserver(moreSync); ro.observe(ctl); wiz.steps.forEach(function (s) { ro.observe(s); }); }
