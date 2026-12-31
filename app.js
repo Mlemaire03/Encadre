@@ -794,7 +794,8 @@
     $('#placeMulti').hidden = state.count < 2;
     var cNote = $('#countNote'), cOff = !!$('#counts').querySelector('button:disabled');
     cNote.hidden = !cOff;
-    cNote.textContent = !state.ok.photo ? 'Choisir d’abord le format de la photo.' : 'Choisir un format plus petit pour ajouter ' + (fitsNow(2) ? 'davantage de' : 'plusieurs') + ' photos.';
+    var biggerOk = state.ok.size && [2, 4].some(function (n) { return n !== state.count && !countFits(n) && fitsAnySize(n); });
+    cNote.textContent = !state.ok.photo ? 'Choisir d’abord le format de la photo.' : 'Choisir un format plus petit' + (biggerOk ? ' ou une autre dimension de cadre (étape Cadre)' : '') + ' pour ajouter ' + (fitsNow(2) ? 'davantage de' : 'plusieurs') + ' photos.';
 
     var msgs = [];
     if (L.k < 0.999) msgs.push('Les photos sont trop grandes pour le passe-partout : elles sont réduites à ' + fmt(L.open[0].w) + ' × ' + fmt(L.open[0].h) + ' cm. Réduire le nombre de photos permet de garder le format choisi.');
@@ -834,7 +835,7 @@
   function sizeDims(d) { return (state.W > state.H && d[0] !== d[1]) ? [d[1], d[0]] : [d[0], d[1]]; }
   function fitsSize(n, d) { var s = sizeDims(d); return fitK(n, num(state.ow, 10), num(state.oh, 15), s[0], s[1]) >= 0.999; }
   function fitsAnySize(n) { return SIZES.some(function (d) { return fitsSize(n, d); }); }
-  /* La dimension du cadre se choisit après les photos : tant qu'elle n'est pas choisie, tout ce qui tient dans l'un des cadres est proposé. */
+  /* Le cadre se choisit en premier : une fois sa dimension choisie, seul ce qui y tient est proposé ; avant, tout ce qui tient dans l'un des cadres. */
   function fitsNow(n) { return state.ok.size ? countFits(n) : fitsAnySize(n); }
   function syncFrame() {
     if (state.ok.size || countFits(state.count)) return;
@@ -1211,8 +1212,8 @@
   /* ---------- parcours par étape (téléphone) ----------
      En dessous de 900 px de large : l'aperçu reste en haut, une seule étape est affichée dessous, avec Précédent / Suivant.
      Ce sont les mêmes sections que sur ordinateur ; seules des classes changent, rien n'est dupliqué. */
-  var WIZ_LABELS = ['Photos', 'Tissu', 'Cadre', 'Résumé'];
-  var WIZ_ICONS = ['photos', 'tissu', 'cadre', 'resume'];
+  var WIZ_LABELS = ['Cadre', 'Photos', 'Tissu', 'Résumé'];
+  var WIZ_ICONS = ['cadre', 'photos', 'tissu', 'resume'];
   var wiz = { on: false, i: 0, steps: [], tabs: [] };
   /* indicateur « suite » : visible tant qu'il reste du contenu à faire défiler dans l'étape */
   /* L'indicateur « Voir la suite » est remplacé par la barre de défilement toujours visible (CSS). */
@@ -1220,7 +1221,7 @@
   /* Informations manquantes, par étape : la navigation est libre, seul l'envoi exige que tout soit renseigné. */
   function stepMissing(k) {
     var m = [];
-    if (k === 0) {
+    if (k === 1) {
       if (!state.ok.photo) m.push('choisir le format de la photo');
       if (!state.ok.count) m.push('choisir le nombre de photos');
       if (!ADMIN) {  /* en mode ?admin, l'import n'est pas exigé (tests) */
@@ -1230,8 +1231,8 @@
       }
       if (!state.ok.orient) m.push('choisir l’orientation de la photo');
     }
-    if (k === 1) { if (!state.matChosen) m.push('choisir un tissu (ou « Sans tissu »)'); }
-    if (k === 2) { if (state.frames.length > 1 && !state.ok.frame) m.push('choisir la finition du cadre'); if (!state.ok.size) m.push('choisir la dimension du cadre'); }
+    if (k === 2) { if (!state.matChosen) m.push('choisir un tissu (ou « Sans tissu »)'); }
+    if (k === 0) { if (state.frames.length > 1 && !state.ok.frame) m.push('choisir la finition du cadre'); if (!state.ok.size) m.push('choisir la dimension du cadre'); }
     return m;
   }
   function allMissing() {

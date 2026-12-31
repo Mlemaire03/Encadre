@@ -24,8 +24,8 @@
   <div class="w-visual">
     <div class="w-carousel" id="wCar" role="region" aria-roledescription="carrousel" aria-label="Exemples d’ambiances">
       <div class="w-track" id="wTrack" tabindex="0">
-        <figure class="w-slide"><picture><source media="(min-width: 900px)" srcset="ambiance-1-desktop.jpg" width="736" height="883"><img src="ambiance-1-mobile.jpg" alt="Un cadre en jean brodé de petites fleurs, accroché dans un salon d’inspiration vintage" width="736" height="981" fetchpriority="high" decoding="async"></picture></figure>
-        <figure class="w-slide"><picture><source media="(min-width: 900px)" srcset="ambiance-2-desktop.jpg" width="736" height="883"><img src="ambiance-2-mobile.jpg" alt="Deux cadres personnalisés, l’un rayé gris et l’autre rouge, dans un salon avec étagères et buffet en bois" width="736" height="981" decoding="async"></picture></figure>
+        <figure class="w-slide"><picture><source media="(min-width: 900px)" srcset="ambiance-1-desktop.jpg" width="1472" height="1766"><img src="ambiance-1-mobile.jpg" alt="Un cadre en jean brodé de petites fleurs, accroché dans un salon d’inspiration vintage" width="1472" height="1962" fetchpriority="high" decoding="async"></picture></figure>
+        <figure class="w-slide"><picture><source media="(min-width: 900px)" srcset="ambiance-2-desktop.jpg" width="1472" height="1766"><img src="ambiance-2-mobile.jpg" alt="Deux cadres personnalisés, l’un rayé gris et l’autre rouge, dans un salon avec étagères et buffet en bois" width="1472" height="1962" decoding="async"></picture></figure>
       </div>
       <div class="w-dots" role="group" aria-label="Choisir une ambiance">
         <button type="button" class="w-dot is-on" aria-label="Ambiance 1 sur 2" aria-current="true"></button>
@@ -63,8 +63,23 @@
     <nav class="wiz-nav" id="wizNav" aria-label="Étapes de création" hidden></nav>
 
     <div class="controls" id="controls">
+      <section class="step" aria-labelledby="s1">
+        <h2 id="s1"><span class="num">01</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-cadre"/></svg>Le cadre</h2>
+        <div class="field" id="frameField" hidden>
+          <span class="lab">Finition</span>
+          <div class="chips" id="frames"></div>
+        </div>
+        <div class="field">
+          <div class="lab-row"><span class="lab">Dimension du cadre</span><button type="button" class="info" id="profInfo" aria-controls="profNote" aria-expanded="false" aria-label="Plus d’informations : dimension du cadre">i</button></div>
+          <p class="info-text" id="profNote" hidden></p>
+          <div class="chips" id="sizes"></div>
+          <p class="note" id="sizeNote" hidden></p>
+          <button type="button" class="btn quiet" id="swapFrame" hidden>Inverser le sens</button>
+        </div>
+      </section>
+
       <section class="step place" aria-labelledby="s2">
-        <h2 id="s2"><span class="num">01</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-photos"/></svg>Les photos</h2>
+        <h2 id="s2"><span class="num">02</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-photos"/></svg>Les photos</h2>
         <div class="field">
           <div class="lab-row"><span class="lab">Format de la photo</span><button type="button" class="info" id="photoInfo" aria-controls="photoNote" aria-expanded="false" aria-label="Plus d’informations : format de la photo">i</button></div>
           <p class="info-text" id="photoNote" hidden>Une seule dimension par cadre : toutes les photos ont le même format.</p>
@@ -106,28 +121,13 @@
       </section>
 
       <section class="step" aria-labelledby="s4">
-        <h2 id="s4"><span class="num">02</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tissu"/></svg>Le tissu</h2>
+        <h2 id="s4"><span class="num">03</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-tissu"/></svg>Le tissu</h2>
         <div class="field" id="collField" hidden>
           <div class="chips" id="collections" role="group" aria-label="Filtrer par collection"></div>
         </div>
         <div class="swatches" id="swatches" role="group" aria-label="Tissus disponibles"></div>
         <p class="hint" id="fabHint"></p>
         <p class="admin" id="catStatus" hidden></p>
-      </section>
-
-      <section class="step" aria-labelledby="s1">
-        <h2 id="s1"><span class="num">03</span><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-cadre"/></svg>Le cadre</h2>
-        <div class="field" id="frameField" hidden>
-          <span class="lab">Finition</span>
-          <div class="chips" id="frames"></div>
-        </div>
-        <div class="field">
-          <div class="lab-row"><span class="lab">Dimension du cadre</span><button type="button" class="info" id="profInfo" aria-controls="profNote" aria-expanded="false" aria-label="Plus d’informations : dimension du cadre">i</button></div>
-          <p class="info-text" id="profNote" hidden></p>
-          <div class="chips" id="sizes"></div>
-          <p class="note" id="sizeNote" hidden></p>
-          <button type="button" class="btn quiet" id="swapFrame" hidden>Inverser le sens</button>
-        </div>
       </section>
 
       <section class="step recap" aria-labelledby="s5" aria-live="polite">
