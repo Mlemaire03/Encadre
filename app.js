@@ -343,7 +343,7 @@
   /* ---------- dessin de la scène (aperçu et export) ---------- */
   var hits = [], handles = [], raf = 0, selGeo = null;
   /* Zoom de l'aperçu (plein écran seulement) : k = grossissement, px / py = décalage en pixels du canvas. */
-  var view = { k: 1, px: 0, py: 0 }, ZMAX = 5, cueDone = false;
+  var view = { k: 1, px: 0, py: 0 }, ZMAX = 5, cueDone = false, hasMoved = false;   /* hasMoved : dès le premier déplacement, l'icône de placement disparaît (elle cacherait la photo) */
   function wizCue() { return typeof wiz !== 'undefined' && wiz.on && !fsOn && !cueDone && !!wiz.steps[wiz.i] && wiz.steps[wiz.i].classList.contains('place'); }
   function baseScale(W0, H0, dpr, L) { return Math.max(1, Math.min((W0 - 116 * dpr) / L.fw, (H0 - 108 * dpr) / L.fh)); }
   function clampView(W0, H0, S0, L, dpr) {
@@ -563,7 +563,7 @@
     if (!fsOn) { view.k = 1; view.px = 0; view.py = 0; }
     clampView(W0, H0, S0, L, dpr);
     stage.classList.toggle('is-zoomed', fsOn && view.k > 1.001);
-    drawScene(ctx, W0, H0, S0 * view.k, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true, panX: view.px, panY: view.py - capH / 2, cue: wizCue(), moveIcon: fsOn });
+    drawScene(ctx, W0, H0, S0 * view.k, dpr, { wall: cssVar('--stage', '#ebe4d9'), ink: cssVar('--stage-ink', '#6f665c'), accent: cssVar('--accent', '#a9502f'), ui: true, cotes: true, panX: view.px, panY: view.py - capH / 2, cue: wizCue(), moveIcon: fsOn && !hasMoved });
     var pcue = $('#placeCue'); if (pcue) { pcue.hidden = fsOn; pcue.classList.toggle('is-emph', wizCue()); }
     updateRecap(L);
   }
@@ -1231,6 +1231,7 @@
       var h = hits[drag.i];
       if (h) {
         var dx = (p.x - drag.x) / h.S, dy = (p.y - drag.y) / h.S;
+        if (!hasMoved && (Math.abs(p.x - drag.x) + Math.abs(p.y - drag.y)) > 2) hasMoved = true;
         if (state.mode === 'photo') {
           var s = slot(drag.i);
           s.ox = clamp(clamp(s.ox, -h.mx, h.mx) + dx, -h.mx, h.mx);
