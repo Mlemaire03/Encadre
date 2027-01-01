@@ -270,12 +270,10 @@
     return m === null ? null : { exact: false, total: m + ph + sup };
   }
   function syncPrice() {
-    var t = totals(), pill = $('#pricePill'), txt = t ? (t.exact ? '' : 'dès ') + money(t.total) : '';
-    /* mobile (étapes une par une) : le prix est dans le bouton « Suivant » ; écran large : pastille sur l'aperçu */
+    var t = totals(), txt = t ? (t.exact ? '' : 'dès ') + money(t.total) : '';
+    /* Le prix est dans le bouton « Suivant » et dans le résumé ; plus de pastille de prix sur l'aperçu (tous écrans). */
     document.querySelectorAll('.wiz-next .nx-p').forEach(function (e) { if (e.textContent !== txt) e.textContent = txt; e.hidden = !txt; });
-    if (!pill) return;
-    pill.hidden = !t;
-    if (t) { $('#ppL').textContent = t.exact ? 'Total' : 'À partir de'; $('#ppV').textContent = money(t.total); }
+    var old = $('#pricePill'); if (old) old.remove();   /* retire l'ancienne pastille si elle est encore dans la page */
   }
   /* Si la dimension actuelle n'existe pas (ou plus en stock) pour la couleur de cadre choisie, on passe à la première qui existe. */
   function ensureSize() {
