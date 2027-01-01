@@ -1,7 +1,7 @@
 /* Chargement du catalogue (tissus, cadres) : Google Sheets publié en CSV, puis dernier catalogue mémorisé, puis fichiers locaux. */
 (function () {
   'use strict';
-  var CACHE_KEY = 'encadre.catalogue.v2';
+  var CACHE_KEY = 'encadre.catalogue.v3';
 
   function parseCsv(text) {
     var rows = [], row = [], cell = '', q = false, i, c;
@@ -94,7 +94,7 @@
       var g = groups[gk];
       if (!g) {
         var txt = key(model + ' ' + colName), fin = key(pick(o, ['finition', 'finish']));
-        if (!fin) fin = /noir|black|ebene/.test(txt) ? 'noir' : /chene|bois|oak|noyer|naturel/.test(txt) ? 'chene' : 'autre';
+        if (!fin || fin === 'autre') fin = /noyer|walnut/.test(txt) ? 'noyer' : /noir|black|ebene/.test(txt) ? 'noir' : /chene|oak|naturel/.test(txt) ? 'chene' : 'autre';
         g = groups[gk] = {
           id: slug(pick(o, ['id', 'reference', 'ref'])) || gk, model: model, colorName: colName,
           finish: fin, color: /^#?[0-9a-f]{6}$/i.test(hex) ? (hex[0] === '#' ? hex : '#' + hex) : '',
@@ -120,6 +120,25 @@
     out.sort(function (a, b) { return a.order - b.order; });
     return out;
   }
+  /* Options (feuille « options ») : colonnes option, valeur, prix. Ex. « photos | 2 | 5 » = supplément de 5 € pour 2 photos.
+     Résultat : { photos: { '1': 0, '2': 5, '4': 12 } }. Une ligne sans prix lisible est ignorée ; les autres colonnes (ex. commentaire) aussi. */
+  function cleanOptions(rows) {
+    var out = {};
+    rows.forEach(function (o) {
+      var opt = key(pick(o, ['option', 'nom', 'type'])), val = String(pick(o, ['valeur', 'value', 'nombre'])).trim().replace(/[^0-9a-z.,]+/gi, '').replace(',', '.');
+      var p = priceOf(pick(o, ['prix', 'price', 'supplement', 'tarif']));
+      if (!opt || !val || p === null) return;
+      (out[opt] = out[opt] || {})[val] = p;
+    });
+    return out;
+  }
+  /* Lien de la feuille « options » : optionsCsv, ou à défaut optionsLocal. Sans lien ou injoignable : aucune option (pas de supplément). */
+  function loadOptions(cfg) {
+    var url = cfg.optionsCsv || cfg.optionsLocal;
+    if (!url) return Promise.resolve({});
+    return get(url).then(function (t) { return cleanOptions(parseCsv(t)); }, function () { return {}; });
+  }
+
   /* Dimensions proposées = celles qui figurent dans la feuille, du plus petit au plus grand. */
   function sizesOf(cadres) {
     var seen = {}, list = [];
@@ -150,16 +169,18 @@
     function local() {
       return Promise.all([
         get(cfg.tissusLocal).then(function (t) { return cleanTissus(parseCsv(t)); }),
-        get(cfg.cadresLocal).then(function (t) { return cleanCadres(parseCsv(t)); }, function () { return []; })
-      ]).then(function (r) { return { tissus: r[0], cadres: r[1], sizes: sizesOf(r[1]), source: 'local', at: Date.now() }; });
+        get(cfg.cadresLocal).then(function (t) { return cleanCadres(parseCsv(t)); }, function () { return []; }),
+        loadOptions(cfg)
+      ]).then(function (r) { return { tissus: r[0], cadres: r[1], sizes: sizesOf(r[1]), options: r[2], source: 'local', at: Date.now() }; });
     }
     if (!remoteT) return local();
     return Promise.all([
       get(remoteT).then(function (t) { return cleanTissus(parseCsv(t)); }),
-      remoteC ? get(remoteC).then(function (t) { return cleanCadres(parseCsv(t)); }, function () { return []; }) : Promise.resolve([])
+      remoteC ? get(remoteC).then(function (t) { return cleanCadres(parseCsv(t)); }, function () { return []; }) : Promise.resolve([]),
+      loadOptions(cfg)
     ]).then(function (r) {
       if (!r[0].length) throw new Error('catalogue vide');
-      var cat = { tissus: r[0], cadres: r[1], sizes: sizesOf(r[1]), source: 'sheet', at: Date.now() };
+      var cat = { tissus: r[0], cadres: r[1], sizes: sizesOf(r[1]), options: r[2], source: 'sheet', at: Date.now() };
       cacheWrite(cat);
       return cat;
     }).catch(function () {
@@ -169,5 +190,5 @@
     });
   }
 
-  window.EncadreCatalogue = { load: load, parseCsv: parseCsv, cleanTissus: cleanTissus, cleanCadres: cleanCadres, sizesOf: sizesOf, priceOf: priceOf, dimOf: dimOf };
+  window.EncadreCatalogue = { load: load, parseCsv: parseCsv, cleanTissus: cleanTissus, cleanCadres: cleanCadres, cleanOptions: cleanOptions, sizesOf: sizesOf, priceOf: priceOf, dimOf: dimOf };
 })();

@@ -223,8 +223,10 @@
   }
 
   /* ---------- prix ---------- */
-  /* Prix d'une création = prix du cadre (couleur + dimension, feuille « cadres ») + supplément du tissu (feuille « tissus »).
-     Ne dépend pas du nombre de photos. Sans aucun prix dans la feuille, rien n'est affiché. */
+  /* Prix d'une création = prix du cadre (couleur + dimension, feuille « cadres ») + supplément du nombre de photos (feuille « options »)
+     + supplément du tissu (feuille « tissus »). Sans aucun prix dans la feuille « cadres », rien n'est affiché. */
+  function photoSup(n) { var o = state.options && state.options.photos; return (o && typeof o[String(n)] === 'number') ? o[String(n)] : 0; }
+  function photoSupMin() { return Math.min.apply(null, COUNTS.map(photoSup)); }
   function money(n) {
     var r = Math.round(n * 100) / 100, t = (Math.abs(r - Math.round(r)) < 0.001 ? String(Math.round(r)) : r.toFixed(2)).replace('.', ',');
     return t + '\u00a0' + (CFG.devise || '€');
@@ -254,17 +256,18 @@
     state.frames.forEach(function (f) { if (f.inStock === false) return; allKeys().concat(['*']).forEach(function (k) { var v = f.variants && f.variants[k]; if (v && v.inStock !== false && hasPrice(v) && (m === null || v.price < m)) m = v.price; }); });
     return m;
   }
-  /* { exact, frame, fabric, total } : exact = cadre et dimension choisis ; sinon « à partir de » le plus bas prix possible. */
+  /* { exact, frame, photos, fabric, total } : exact = cadre, dimension, nombre de photos et tissu choisis ; sinon « à partir de » le plus bas prix possible. */
   function totals() {
     if (!state.priced) return null;
-    var f = fabricById(state.mat), sup = (state.matChosen && f && f.price > 0) ? f.price : 0, v;
+    var f = fabricById(state.mat), sup = (state.matChosen && f && f.price > 0) ? f.price : 0, ph = state.ok.count ? photoSup(state.count) : photoSupMin(), v;
     if (frameChosen() && state.ok.size) {
       v = variantOf(curFrame(), sizeKey());
-      return hasPrice(v) ? { exact: true, frame: v.price, fabric: sup, total: v.price + sup } : null;
+      if (!hasPrice(v)) return null;
+      return { exact: !!(state.ok.count && state.matChosen), frame: v.price, photos: ph, fabric: sup, total: v.price + ph + sup };
     }
     var keys = state.ok.size ? [sizeKey()] : allKeys().concat(['*']), frs = frameChosen() ? [curFrame()] : state.frames.filter(function (x) { return x.inStock !== false; }), m = null;
     frs.forEach(function (fr) { keys.forEach(function (k) { v = fr && fr.variants && fr.variants[k]; if (v && v.inStock !== false && hasPrice(v) && (m === null || v.price < m)) m = v.price; }); });
-    return m === null ? null : { exact: false, total: m + sup };
+    return m === null ? null : { exact: false, total: m + ph + sup };
   }
   function syncPrice() {
     var t = totals(), pill = $('#pricePill'), txt = t ? (t.exact ? '' : 'dès ') + money(t.total) : '';
@@ -626,7 +629,7 @@
       var s = slot(i);
       return '<tr><th>Ouverture ' + (i + 1) + '</th><td>' + left + '<br>' + top + '<br><span style="color:#6f665c">Photo : ' + esc(s.sample ? 'exemple (à fournir)' : s.name) + '</span></td></tr>';
     }).join('');
-    var T = totals(), prix = (T && T.exact) ? row('Prix du cadre', esc(money(T.frame))) + (T.fabric > 0 ? row('Supplément tissu', esc('+ ' + money(T.fabric))) : '') + row('Total', '<strong>' + esc(money(T.total)) + '</strong>') : '';
+    var T = totals(), prix = (T && T.exact) ? row('Prix du cadre', esc(money(T.frame))) + (T.photos > 0 ? row('Supplément photos (' + state.count + ')', esc('+ ' + money(T.photos))) : '') + (T.fabric > 0 ? row('Supplément tissu', esc('+ ' + money(T.fabric))) : '') + row('Total', '<strong>' + esc(money(T.total)) + '</strong>') : '';
     var last = L.open[L.open.length - 1];
     var ctrl = row('Contrôle (dernière ouverture)', esc('marge droite ' + fmt(L.mw - last.x - last.w) + ' cm, marge basse ' + fmt(L.mh - last.y - last.h) + ' cm'));
     return '<article class="fiche"><div class="f-head"><h2 id="ficheTitle">Fiche de production</h2><span class="f-date">Encadré. · ' + esc(date) + '</span></div>' +
@@ -721,7 +724,7 @@
       cadre: { finition: state.frameId, nom: frameName(), largeur_cm: L.fw, hauteur_cm: L.fh, profil_cm: L.fwid },
       ouvertures: { nombre: state.count, largeur_cm: num(state.ow, 10), hauteur_cm: num(state.oh, 15) },
       tissu: f ? { id: f.id, nom: f.name } : { id: state.mat, nom: state.mat === 'white' ? 'Sans tissu' : state.mat },
-      prix: (T && T.exact) ? { cadre: T.frame, supplement_tissu: T.fabric, total: T.total, devise: CFG.devise || '€' } : undefined,
+      prix: (T && T.exact) ? { cadre: T.frame, supplement_photos: T.photos, supplement_tissu: T.fabric, total: T.total, devise: CFG.devise || '€' } : undefined,
       photos: info.photos, appareil: (navigator.userAgent || '').slice(0, 160)
     };
   }
@@ -790,6 +793,7 @@
     var T = totals();
     if (T && T.exact) {
       rows.push(['Prix du cadre', money(T.frame)]);
+      if (T.photos > 0) rows.push(['Supplément photos (' + state.count + ')', '+ ' + money(T.photos)]);
       if (T.fabric > 0) rows.push(['Supplément tissu', '+ ' + money(T.fabric)]);
       rows.push(['Total', money(T.total), 'tot']);
     }
@@ -883,7 +887,11 @@
     $('#profNote').textContent = 'Bord du cadre = ' + fmt(num(state.fw, 1.5)) + ' cm';
     pressed($('#photoSizes'), 'data-photo', state.ok.photo ? photoKey() : null);
     pressed($('#orient'), 'data-orient', state.ok.orient ? (num(state.ow, 10) > num(state.oh, 15) ? 'h' : 'v') : null);
-    $('#counts').querySelectorAll('button').forEach(function (b) { var n = Number(b.getAttribute('data-count')); b.disabled = !state.ok.photo || (n !== state.count && !fitsNow(n)); });
+    $('#counts').querySelectorAll('button').forEach(function (b) {
+      var n = Number(b.getAttribute('data-count')); b.disabled = !state.ok.photo || (n !== state.count && !fitsNow(n));
+      var pr = b.querySelector('.pr'), sp = photoSup(n), txt = (state.priced && sp > 0) ? '+ ' + money(sp) : '';
+      if (pr) { if (pr.textContent !== txt) pr.textContent = txt; pr.hidden = !txt; }
+    });
     var fitOff = false, frSel = frameChosen() ? curFrame() : null;
     $('#sizes').querySelectorAll('button').forEach(function (b) {
       var k = b.getAttribute('data-size'), p = k.split('x'), fit = fitsSize(state.count, [Number(p[0]), Number(p[1])]);
@@ -966,6 +974,7 @@
     state.fabrics = (cat.tissus || []).map(function (t) { t.status = 'idle'; return t; });
     state.frames = (cat.cadres && cat.cadres.length) ? cat.cadres : DEFAULT_FRAMES;
     SIZES = (cat.sizes && cat.sizes.length) ? cat.sizes : DEFAULT_SIZES;
+    state.options = cat.options || {};
     state.priced = state.frames.some(function (f) { return f.variants && Object.keys(f.variants).some(function (k) { return hasPrice(f.variants[k]); }); });
     var fr = null; state.frames.forEach(function (x) { if (x.id === state.frameId && x.inStock !== false) fr = x; });
     if (!fr) { fr = state.frames.filter(function (x) { return x.inStock !== false; })[0] || state.frames[0]; state.frameId = fr.id; state.fw = fr.profile; if (state.autoOpen) { var d0 = defaultOpen(state.W, state.H, state.fw); state.ow = d0.ow; state.oh = d0.oh; } }
@@ -973,7 +982,7 @@
     buildSizes();
     if (ensureSize()) { if (state.autoOpen) { var d1 = defaultOpen(state.W, state.H, state.fw); state.ow = d1.ow; state.oh = d1.oh; } fixCount(); }
     var wp = $('#wPrice'), mp = state.priced ? minPriceAll() : null;
-    if (wp && mp !== null) wp.textContent = money(mp);
+    if (wp && mp !== null) wp.textContent = money(mp + photoSupMin());
     var stocked = state.fabrics.filter(function (x) { return x.inStock !== false; });
     if (state.mat !== 'white' && (!fabricById(state.mat) || fabricById(state.mat).inStock === false)) state.mat = 'white';
     if (state.mat === 'white' && !state.matChosen && stocked.length) {
@@ -1507,7 +1516,9 @@
       if (COUNTS.indexOf(state.count) < 0) state.count = 1;
       fixCount();
     }
-    COUNTS.forEach(function (n) { $('#counts').appendChild(mkChip(String(n), 'data-count', n)); });
+    COUNTS.forEach(function (n) {
+      var b = mkChip(String(n), 'data-count', n), pr = document.createElement('span'); pr.className = 'pr'; pr.hidden = true; b.appendChild(pr); $('#counts').appendChild(b);
+    });
     PHOTOS.forEach(function (p) { $('#photoSizes').appendChild(mkChip(p.label, 'data-photo', p.a + 'x' + p.b)); });
     [['v', 'Verticale'], ['h', 'Horizontale']].forEach(function (o) { $('#orient').appendChild(mkChip(o[1], 'data-orient', o[0])); });
     buildSizes(); buildFrames(); buildSlotTabs(); update(); wizInit(); welcomeInit();
