@@ -1,6 +1,7 @@
 /* Encadré. — style épuré et chaleureux.
    Palette : écru, greige, noir chaud ; terracotta réservée aux touches (point du nom, focus, poignées).
    Typographie : Manrope (fichiers à la racine), logo en image. */
+@font-face { font-family: "Courier Prime"; font-style: normal; font-weight: 400; font-display: swap; src: url("courier-prime-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 400; font-display: swap; src: url("manrope-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 500; font-display: swap; src: url("manrope-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 600; font-display: swap; src: url("manrope-latin-600-normal.woff2") format("woff2"); }
@@ -25,7 +26,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 12px; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
-h1, h2, p, dl, dd { margin: 0; }
+h1, h2, h3, p, dl, dd { margin: 0; }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -35,7 +36,7 @@ button, input { font: inherit; color: inherit; }
 /* En-tête */
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; max-width: 1480px; margin: 0 auto; padding: 22px 24px 0; padding-top: calc(22px + env(safe-area-inset-top, 0px)); }
 .brand { display: block; line-height: 0; }
-.brand img { display: block; height: 40px; width: auto; }
+.brand img { display: block; height: 24px; width: auto; }
 .foot span { color: var(--accent); }
 .top-note { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
 
@@ -105,6 +106,9 @@ button, input { font: inherit; color: inherit; }
 .photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 
 /* Tissus */
+.fab-groups { display: grid; gap: 28px; }
+.fab-title { margin: 0 0 16px; font: 700 15px/1.3 var(--display); letter-spacing: 0.01em; color: var(--ink); }
+.fab-group + .fab-group { padding-top: 26px; border-top: 1px solid var(--line); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 18px 14px; }
 .swt { display: grid; align-self: start; align-content: start; gap: 8px; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; min-width: 0; }
 .swt .img { aspect-ratio: 1; background: var(--paper) center / cover no-repeat; border: 1px solid var(--line); outline: 1px solid transparent; outline-offset: 3px; transition: outline-color .15s; }
@@ -158,7 +162,7 @@ dialog::backdrop { background: rgba(42, 37, 33, .45); }
 @media (max-width: 899px) {
   .top { padding: 16px 16px 0; padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
   .top { justify-content: flex-end; }
-  .brand img { height: 32px; }
+  .brand img { height: 18px; }
   .top-note { display: none; }
   .app { padding: 0 16px 40px; }
   .intro { padding: 20px 0 16px; gap: 6px; }
@@ -206,7 +210,7 @@ body.fs-lock { overflow: hidden; }
 .wiz-nav { display: none; }
 body.is-wizard { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 body.is-wizard .top { flex: none; padding: 10px var(--m) 6px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
-body.is-wizard .brand img { height: 28px; }
+body.is-wizard .brand img { height: 16px; }
 body.is-wizard .app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; margin: 0; padding: 0 var(--m); }
 body.is-wizard .intro { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 body.is-wizard .foot { display: none; }
@@ -352,7 +356,7 @@ body.is-welcome .top { width: 100%; max-width: 1100px; margin: 0 auto; box-sizin
 body.is-wizard:not(.is-welcome) .back-home { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; position: absolute; left: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); }
 body.is-wizard:not(.is-welcome) .back-home:hover { text-decoration: underline; }
 body.is-wizard .top { position: relative; }
-@media (max-width: 899px) { body.is-wizard:not(.is-welcome) .top { width: 100%; box-sizing: border-box; margin: 0; justify-content: center; } }
+@media (max-width: 899px) { body.is-wizard:not(.is-welcome) .top { width: 100%; box-sizing: border-box; margin: 0; justify-content: center; } body.is-wizard:not(.is-welcome) .brand { display: flex; align-items: center; height: 40px; } }
 @media (min-width: 900px) {
   body.is-wizard:not(.is-welcome) .back-home { position: static; transform: none; margin-left: auto; }
 }

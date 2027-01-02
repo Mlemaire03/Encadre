@@ -72,7 +72,7 @@
         id: id, name: nom, collection: pick(o, ['collection', 'famille', 'categorie']) || '',
         price: priceOf(pick(o, ['prix', 'price', 'tarif', 'supplement', 'supplement_prix'])) || 0,
         src: img, realW: numFr(pick(o, ['largeur_reelle_cm', 'largeur_reelle', 'largeur_cm', 'largeur']), 0),
-        order: numFr(pick(o, ['ordre', 'order', 'position']), 1000 + idx)
+        order: numFr(pick(o, ['ordre', 'order', 'position']), 1000 + idx), row: idx
       });
     });
     out.sort(function (a, b) { return a.order - b.order; });

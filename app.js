@@ -394,14 +394,14 @@
     g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + fwp, fy + fwp); g.moveTo(fx + FWp, fy); g.lineTo(fx + FWp - fwp, fy + fwp);
     g.moveTo(fx, fy + FHp); g.lineTo(fx + fwp, fy + FHp - fwp); g.moveTo(fx + FWp, fy + FHp); g.lineTo(fx + FWp - fwp, fy + FHp - fwp); g.stroke();
 
-    /* signature « Encadré. » en bas à droite du profil du bas */
+    /* signature « Atelier Encadré. » en bas à droite du profil du bas (même écriture que le logo) */
     if (fwp > 7 * u) {
-      var fs = Math.min(0.75 * S, fwp * 0.52);
+      var fs = Math.min(0.62 * S, fwp * 0.44);
       g.save();
-      g.font = '400 ' + fs + 'px "Manrope", system-ui, sans-serif';
+      g.font = '400 ' + fs + 'px "Courier Prime", "Courier New", Courier, monospace';
       g.textAlign = 'right'; g.textBaseline = 'middle';
       g.fillStyle = dark ? 'rgba(214,208,198,0.88)' : 'rgba(46,28,14,0.74)';
-      g.fillText('Encadré.', fx + FWp - fwp - 1.0 * S, fy + FHp - fwp / 2 + fs * 0.04);
+      g.fillText('Atelier Encadré.', fx + FWp - fwp - 1.0 * S, fy + FHp - fwp / 2 + fs * 0.04);
       g.restore();
     }
 
@@ -630,7 +630,7 @@
     var T = totals(), prix = (T && T.exact) ? row('Prix du cadre', esc(money(T.frame))) + (T.photos > 0 ? row('Supplément photos (' + state.count + ')', esc('+ ' + money(T.photos))) : '') + (T.fabric > 0 ? row('Supplément tissu', esc('+ ' + money(T.fabric))) : '') + row('Total', '<strong>' + esc(money(T.total)) + '</strong>') : '';
     var last = L.open[L.open.length - 1];
     var ctrl = row('Contrôle (dernière ouverture)', esc('marge droite ' + fmt(L.mw - last.x - last.w) + ' cm, marge basse ' + fmt(L.mh - last.y - last.h) + ' cm'));
-    return '<article class="fiche"><div class="f-head"><h2 id="ficheTitle">Fiche de production</h2><span class="f-date">Encadré. · ' + esc(date) + '</span></div>' +
+    return '<article class="fiche"><div class="f-head"><h2 id="ficheTitle">Fiche de production</h2><span class="f-date">Atelier Encadré. · ' + esc(date) + '</span></div>' +
       '<div class="f-grid"><div><img src="' + img + '" alt="Aperçu de l’encadrement"></div><div style="display:grid;gap:18px">' +
       '<div class="f-sec"><h3>Cadre</h3><table>' + cadre + '</table></div>' +
       '<div class="f-sec"><h3>Passe-partout</h3><table>' + mat + '</table></div>' +
@@ -644,7 +644,7 @@
       '.f-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}img{width:100%;height:auto;border:1px solid #ddd5c9}' +
       'h3{font:700 11px "Courier Prime","Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;color:#a9502f;margin:0 0 10px}table{width:100%;border-collapse:collapse}' +
       'th,td{text-align:left;padding:6px 0;border-bottom:1px solid #ddd5c9;vertical-align:top}th{color:#6f665c;font-weight:400;padding-right:14px;width:42%}';
-    return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fiche de production — Encadré.</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap"><style>' + css + '</style></head><body>' + inner + '</body></html>';
+    return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fiche de production — Atelier Encadré.</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap"><style>' + css + '</style></head><body>' + inner + '</body></html>';
   }
   var ficheCache = '';
   function openFiche() {
@@ -654,7 +654,7 @@
     try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
   }
   $('#ficheBtn').addEventListener('click', openFiche);
-  if (CFG.ficheVisible) $('#ficheBtn').hidden = false; /* la fiche de production est réservée à Encadré. : elle est envoyée avec chaque création */
+  if (CFG.ficheVisible) $('#ficheBtn').hidden = false; /* la fiche de production est réservée à Atelier Encadré. : elle est envoyée avec chaque création */
   $('#ficheClose').addEventListener('click', function () { var d = $('#ficheDlg'); if (d.close) d.close(); else d.removeAttribute('open'); });
   $('#ficheDl').addEventListener('click', function () {
     var blob = new Blob([ficheDocument(ficheCache)], { type: 'text/html' });
@@ -767,7 +767,7 @@
     next().then(function () {
       $('#sendRef').textContent = ref; $('#sendForm').hidden = true; $('#sendDone').hidden = false;
     }, function (err) {
-      go.disabled = false; sendStatus('L’envoi n’a pas abouti' + (err && err.message ? ' (' + err.message + ')' : '') + '. Il suffit de réessayer ; si cela se répète, merci de prévenir Encadré.', true);
+      go.disabled = false; sendStatus('L’envoi n’a pas abouti' + (err && err.message ? ' (' + err.message + ')' : '') + '. Il suffit de réessayer ; si cela se répète, merci de prévenir Atelier Encadré.', true);
     });
   }
   if (COLLECT) {
@@ -813,7 +813,7 @@
     b.appendChild(document.createTextNode(label));
     return b;
   }
-  function mkSwatch(f) {
+  function mkSwatch(f, inSection) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'swt'; b.setAttribute('data-mat', f.id); b.setAttribute('aria-pressed', 'false');
     var out = f.inStock === false;
     if (out) { b.classList.add('is-out'); b.disabled = true; b.setAttribute('aria-label', f.name + ' : hors stock'); }
@@ -823,7 +823,7 @@
     var t = document.createElement('span'); t.className = 't';
     var n = document.createElement('span'); n.className = 'n'; n.textContent = f.name;
     var c = document.createElement('span'); c.className = 'c'; c.textContent = f.collection || '';
-    t.appendChild(n); if (f.collection) t.appendChild(c);
+    t.appendChild(n); if (f.collection && !inSection) t.appendChild(c);
     if (state.priced && f.price > 0) { var pp = document.createElement('span'); pp.className = 'p'; pp.textContent = '+ ' + money(f.price); t.appendChild(pp); }
     b.appendChild(im); b.appendChild(t); return b;
   }
@@ -841,18 +841,41 @@
     $('#frameField').hidden = state.frames.length < 2;
   }
   function buildFabrics() {
-    var box = $('#swatches'), colls = [], seen = {};
-    state.fabrics.forEach(function (f) { if (f.collection && !seen[f.collection]) { seen[f.collection] = 1; colls.push(f.collection); } });
-    if (state.coll !== 'all' && !seen[state.coll]) state.coll = 'all';
-    var cb = $('#collections'); cb.textContent = '';
-    if (colls.length > 1) {
-      cb.appendChild(mkChip('Tous', 'data-coll', 'all'));
-      colls.forEach(function (c) { cb.appendChild(mkChip(c, 'data-coll', c)); });
-    }
-    $('#collField').hidden = colls.length < 2;
+    var box = $('#swatches'), groups = [], byName = {};
     box.textContent = '';
-    box.appendChild(mkSwatch({ id: 'white', name: 'Sans tissu', collection: 'Passe-partout brut', src: '' }));
-    state.fabrics.forEach(function (f) { if (state.coll === 'all' || f.collection === state.coll) box.appendChild(mkSwatch(f)); });
+    /* Collections : une section par valeur de la colonne « collection », dans l'ordre d'apparition dans la feuille ;
+       l'« ordre » de chaque tissu ne classe qu'à l'intérieur de sa collection. Sans collection : en dernier. */
+    state.fabrics.forEach(function (f, i) {
+      var k = f.collection || '', r = (typeof f.row === 'number') ? f.row : i;
+      if (!byName[k]) { byName[k] = { name: k, items: [], first: r }; groups.push(byName[k]); }
+      if (r < byName[k].first) byName[k].first = r;
+      byName[k].items.push(f);
+    });
+    groups.sort(function (x, y) { return (x.name ? 0 : 1) - (y.name ? 0 : 1) || x.first - y.first; });
+    var titled = groups.length > 1;
+    if (!groups.length) groups.push({ name: '', items: [] });
+    groups.forEach(function (g, gi) {
+      var sec = document.createElement('div'); sec.className = 'fab-group';
+      var grid = document.createElement('div'); grid.className = 'swatches';
+      if (titled) {
+        var h = document.createElement('h3'); h.className = 'fab-title'; h.id = 'fabT' + gi; h.textContent = g.name || 'Autres tissus';
+        sec.appendChild(h); grid.setAttribute('role', 'group'); grid.setAttribute('aria-labelledby', h.id);
+      }
+      g.items.forEach(function (f) { grid.appendChild(mkSwatch(f, titled)); });
+      /* « Sans tissu » : toujours en dernier, sous la dernière collection (à part, séparé par un trait) */
+      if (gi === groups.length - 1) {
+        var none = mkSwatch({ id: 'white', name: 'Sans tissu', collection: 'Passe-partout brut', src: '' });
+        if (titled) {
+          sec.appendChild(grid); box.appendChild(sec);
+          var sec2 = document.createElement('div'); sec2.className = 'fab-group fab-none';
+          var g2 = document.createElement('div'); g2.className = 'swatches'; g2.appendChild(none); sec2.appendChild(g2); box.appendChild(sec2);
+          return;
+        }
+        grid.appendChild(none);
+      }
+      sec.appendChild(grid); box.appendChild(sec);
+    });
+    $('#collField').hidden = true;
   }
   function buildSizes() {
     var box = $('#sizes'); box.textContent = '';
@@ -878,7 +901,6 @@
     pressed($('#frames'), 'data-frame', state.ok.frame ? state.frameId : null);
     pressed($('#counts'), 'data-count', state.ok.count ? state.count : null);
     pressed($('#swatches'), 'data-mat', state.matChosen ? state.mat : null);
-    pressed($('#collections'), 'data-coll', state.coll);
     pressed($('#slotTabs'), 'data-slot', state.selected);
     pressed($('#sizes'), 'data-size', state.ok.size ? sizeKey() : null);
     $('#swapFrame').hidden = Math.abs(num(state.W, 21) - num(state.H, 30)) < 0.01;
@@ -1049,7 +1071,6 @@
   onClick('#counts', function (b) { state.ok.count = true; state.adjMsg = ''; state.count = Number(b.getAttribute('data-count')); state.selected = Math.min(state.selected, state.count - 1); state.off = []; buildSlotTabs(); update(); });
   onClick('#slotTabs', function (b) { state.selected = Number(b.getAttribute('data-slot')); update(); });
   onClick('#swatches', function (b) { chooseFabric(b.getAttribute('data-mat')); });
-  onClick('#collections', function (b) { state.coll = b.getAttribute('data-coll'); buildFabrics(); update(); });
 
   function bindNum(id, key, lo, hi, after) {
     var el = $(id);
@@ -1327,7 +1348,7 @@
 
   if (window.ResizeObserver) new ResizeObserver(requestRender).observe(stage); else window.addEventListener('resize', requestRender);
   if (document.fonts && document.fonts.load) {
-    Promise.all([document.fonts.load('500 16px "Manrope"', 'Encadré.'), document.fonts.load('400 12px "Manrope"', 'cm')]).then(requestRender, function () {});
+    Promise.all([document.fonts.load('400 16px "Courier Prime"', 'Atelier Encadré.'), document.fonts.load('500 16px "Manrope"', 'Encadré.'), document.fonts.load('400 12px "Manrope"', 'cm')]).then(requestRender, function () {});
   }
 
   /* ---------- téléchargement dans un artefact Claude ---------- */
